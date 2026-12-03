@@ -179,7 +179,7 @@ participant text. They are available from the authors.
 | Script | Output |
 |---|---|
 | `portfolio_structure.R` | `cross_participant_diversity.png` — dispersion among single-assistant arms |
-| `diversity_single_vs_dual.R` | `diversity_single_vs_dual.png` — dispersion across all five conditions, with bootstrap and permutation inference |
+| `diversity_single_vs_dual.R` | `diversity_single_vs_dual.png` — dispersion across all five conditions, with bootstrap and permutation inference; the figure plots single biased as separate averse and seeking bars (within-arm pairs, as in Fig. 2D) and prints the bracket stars |
 
 **Engagement and perception**
 
