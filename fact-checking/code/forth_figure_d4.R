@@ -223,14 +223,16 @@ p_horizontal <- ggplot(plot_data, aes(y = formal_label, x = estimate)) +
   # Use manual fill scale
   scale_fill_identity() +
   
-  # Set x-axis
+  # Set x-axis: bars start at 0 (not truncated at ~0.8 x lowest CI) with
+  # integer word-count ticks (Fig. 4C revision, Nov 2026)
   scale_x_continuous(
-    expand = c(0, 0), 
-    labels = scales::number_format(accuracy = 0.1)
+    expand = c(0, 0),
+    breaks = seq(0, 60, 10),
+    labels = scales::number_format(accuracy = 1)
   ) +
   
   # Use coord_cartesian to set limits
-  coord_cartesian(xlim = c(x_min, x_max * 2)) +
+  coord_cartesian(xlim = c(0, x_max * 2)) +
   
   labs(y = "Fact-checking Experimental Condition", 
        x = "Conversation Length") +

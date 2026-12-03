@@ -6,6 +6,10 @@
 #
 # Conditions: Single AI Default / Single AI Biased (Som+Ext Averse+Seeking) /
 #   Dual AI Default / Dual AI Opposition / Dual AI Balanced.
+#   FIGURE (Fig. 4E, revised Nov 2026): slot 4 plots Single AI Averse and Single AI
+#   Seeking separately (within-arm pairs, = Fig. 2D) instead of the pooled Biased
+#   term; bracket stars printed (6-condition permutation family, FDR/15), not drawn.
+#   Output: diversity_single_vs_dual.png (500 dpi).
 #
 # Measure: cross-participant dispersion = mean pairwise L1 distance among a
 #   condition's row-normalized 25-asset portfolios. Treatment effect = POST - PRE
@@ -61,9 +65,15 @@ sp$cond <- with(sp, ifelse(ai_group == "Default", "Single AI Default",
 dp$cond <- with(dp, ifelse(dual_condition == "dual_nonbiased",  "Dual AI Default",
                     ifelse(dual_condition == "dual_opposition", "Dual AI Opposition",
                     ifelse(dual_condition == "dual_balanced",   "Dual AI Balanced", NA_character_))))
+# risk direction within the pooled Single AI Biased condition (used only by the
+# Fig. 4E split at the end; the 5-condition analysis below ignores it)
+sp$dir <- with(sp, ifelse(ai_group %in% c("Extremely Risk-Averse","Somewhat Risk-Averse"), "Single AI Averse",
+                   ifelse(ai_group %in% c("Extremely Risk-Seeking","Somewhat Risk-Seeking"), "Single AI Seeking",
+                          NA_character_)))
+dp$dir <- NA_character_
 sp <- merge(sp, scov, by = "participantId", all.x = TRUE)
 dp <- merge(dp, dcov, by = "participantId", all.x = TRUE)
-keep <- c("cond", PREW, POSTW, COVARS)
+keep <- c("cond", "dir", PREW, POSTW, COVARS)
 d <- bind_rows(sp[, keep], dp[, keep])
 d <- d[!is.na(d$cond), ]
 
@@ -230,47 +240,179 @@ pwW$p_fdr <- p.adjust(pwW$perm_p, "fdr")
 cat("\n=== covariate-BALANCED pairwise d_change (IPW-weighted; BH-FDR across 10) ===\n")
 print(pwW, row.names = FALSE, digits = 3)
 
-# ── figure: d_change bars (teal value-gradient), HORIZONTAL ──────────────────
-res$cond <- factor(res$cond, levels = GROUPS)
-tramp <- colorRampPalette(c("#CDEAE6", "#7FC9C2", "#3E9E97", "#0E5F5A"))(100)
-nv <- (res$d_change - min(res$d_change)) / diff(range(res$d_change))   # value gradient
-res$fill_color <- tramp[pmax(1, round(nv * 99) + 1)]
-res$formal_label <- factor(gsub(" AI ", " AI\n", as.character(res$cond)),
-                           levels = rev(gsub(" AI ", " AI\n", GROUPS)))
-off <- 0.04 * diff(range(c(res$lo, res$hi, 0), na.rm = TRUE))
-res$lab_x <- ifelse(res$d_change >= 0, res$hi + off, res$lo - off)
-res$lab_hj <- ifelse(res$d_change >= 0, 0, 1)
+# ══ Fig. 4E: split "Single AI Biased" into its two within-arm directions ══════
+# The pooled Single AI Biased change (+0.013, above) is computed over ALL pairs of
+# the 686 biased-arm participants. Half of those pairs are averse x seeking cross
+# pairs, whose distance GREW (+0.092) as the two directions pushed portfolios
+# apart, so the pooled value counts between-arm divergence as preserved
+# diversity. Fig. 4E therefore plots the two directions separately (within-arm
+# pairs only), as Fig. 2D does. The 5-condition analysis above (incl. the pooled
+# term reported in Table S42) is unchanged and runs first, so its RNG path and
+# published values are unaffected.
+#
+# (1) Single-AI bars (Default / Averse / Seeking): estimates and bootstrap CIs
+#     reproduce Fig. 2D exactly (neutral_arm_analysis.R): same sample
+#     (participant_portfolios.csv, 4 groups incl. Neutralized), same row order,
+#     set.seed(1), bootstrap drawn in the order Averse, Default, Neutralized,
+#     Seeking. Dual bars are the 5-condition values above.
+# (2) Panel E brackets: pairwise permutation tests (B_PERM) among the 6 plotted
+#     conditions, BH-FDR across all 15 pairs (the 6-condition analogue of the
+#     10-pair family above); stars from the FDR-adjusted p. FDR across the 6
+#     within-experiment pairs is printed alongside.
+pf4 <- rd("participant_portfolios.csv")
+pf4$grp <- with(pf4, ifelse(ai_group %in% c("Extremely Risk-Averse","Somewhat Risk-Averse"), "Averse",
+                     ifelse(ai_group %in% c("Extremely Risk-Seeking","Somewhat Risk-Seeking"), "Seeking",
+                     ifelse(ai_group == "Default", "Default",
+                     ifelse(ai_group == "Risk-Neutral", "Neutralized", NA_character_)))))
+pf4 <- pf4[!is.na(pf4$grp), ]
+W4pre <- norm_rows(as.matrix(pf4[, PREW])); W4post <- norm_rows(as.matrix(pf4[, POSTW]))
+ok4 <- is.finite(rowSums(W4pre)) & is.finite(rowSums(W4post))
+pf4 <- pf4[ok4, ]; W4pre <- W4pre[ok4, ]; W4post <- W4post[ok4, ]
+D4PRE <- as.matrix(dist(W4pre, "manhattan")); D4POST <- as.matrix(dist(W4post, "manhattan"))
+del4 <- function(i) disp_fast(D4POST, i) - disp_fast(D4PRE, i)
+GRP4 <- c("Averse", "Default", "Neutralized", "Seeking")      # order as in neutral_arm_analysis.R
+gi4 <- lapply(GRP4, function(g) which(pf4$grp == g)); names(gi4) <- GRP4
+set.seed(1)
+bci4 <- sapply(gi4, function(i) quantile(replicate(B_BOOT, { s <- sample(i, length(i), TRUE); del4(s) }),
+                                         c(.025, .975), na.rm = TRUE))
+cat("\n=== Fig. 4E single-AI bars (= Fig. 2D procedure) ===\n")
+print(data.frame(arm = GRP4, n = sapply(gi4, length), d_change = sapply(gi4, del4),
+                 lo = bci4[1, ], hi = bci4[2, ]), row.names = FALSE, digits = 3)
 
-p <- ggplot(res, aes(y = formal_label, x = d_change)) +
+COND6 <- c("Single AI Default", "Single AI Averse", "Single AI Seeking",
+           "Dual AI Default", "Dual AI Opposition", "Dual AI Balanced")
+gidx6 <- c(gidx["Single AI Default"],
+           list(`Single AI Averse`  = which(d$dir == "Single AI Averse"),
+                `Single AI Seeking` = which(d$dir == "Single AI Seeking")),
+           gidx[c("Dual AI Default", "Dual AI Opposition", "Dual AI Balanced")])
+lab6 <- rep(NA_character_, nrow(d)); for (g in COND6) lab6[gidx6[[g]]] <- g
+stopifnot(all.equal(unname(sapply(gidx6[1:3], delta_fast)),
+                    unname(sapply(gi4[c("Default", "Averse", "Seeking")], del4))))
+set.seed(1)
+perm_pair6 <- function(g1, g2) {
+  obs <- delta_fast(gidx6[[g1]]) - delta_fast(gidx6[[g2]])
+  ab <- c(gidx6[[g1]], gidx6[[g2]]); labs <- lab6[ab]; cnt <- 0
+  for (b in seq_len(B_PERM)) {
+    pl <- sample(labs); dl <- delta_fast(ab[pl == g1]) - delta_fast(ab[pl == g2])
+    if (!is.na(dl) && abs(dl) >= abs(obs)) cnt <- cnt + 1
+  }
+  c(diff = obs, p = (cnt + 1) / (B_PERM + 1))
+}
+pw6 <- do.call(rbind, lapply(combn(COND6, 2, simplify = FALSE), function(pr) {
+  v <- perm_pair6(pr[1], pr[2])
+  data.frame(g1 = pr[1], g2 = pr[2], diff_d_change = unname(v["diff"]), perm_p = unname(v["p"]))
+}))
+pw6$p_fdr15 <- p.adjust(pw6$perm_p, "fdr")
+within_exp <- substr(pw6$g1, 1, 4) == substr(pw6$g2, 1, 4)
+pw6$p_fdr_within6 <- NA_real_
+pw6$p_fdr_within6[within_exp] <- p.adjust(pw6$perm_p[within_exp], "fdr")
+stars <- function(p) ifelse(p < .001, "***", ifelse(p < .01, "**", ifelse(p < .05, "*", "n.s.")))
+pw6$stars <- stars(pw6$p_fdr15)
+cat("\n=== Fig. 4E pairwise d_change, 6 plotted conditions (permutation; BH-FDR across 15) ===\n")
+print(pw6, row.names = FALSE, digits = 3)
+
+# ── figure: 5-slot grid; slot 4 holds the Averse / Seeking split ─────────────
+# Slots sit at y = 1..5 with 0.6 padding (= the discrete axis of Panels C-D), so
+# the panel keeps the same vertical grid. Full bars 0.65 tall (as before); the
+# two sub-bars are 0.40 tall at y = 4.22 / 3.78 (0.04 gap between them, 0.255
+# clearance to the neighbouring slots' bars).
+H_SUB <- 0.40; Y_SUB <- 4 + c(1, -1) * (H_SUB + 0.04) / 2   # sub-bar height and centres (4.22 / 3.78)
+DUAL3 <- c("Dual AI Default", "Dual AI Opposition", "Dual AI Balanced")
+mr <- match(DUAL3, as.character(res$cond))
+fig <- data.frame(
+  cond     = COND6,
+  y        = c(5, Y_SUB, 3, 2, 1),
+  half     = c(0.325, H_SUB / 2, H_SUB / 2, 0.325, 0.325, 0.325),
+  d_change = c(sapply(gi4[c("Default", "Averse", "Seeking")], del4), res$d_change[mr]),
+  lo       = c(bci4[1, c("Default", "Averse", "Seeking")], res$lo[mr]),
+  hi       = c(bci4[2, c("Default", "Averse", "Seeking")], res$hi[mr]))
+fig$sub <- fig$half < 0.2
+tramp <- colorRampPalette(c("#CDEAE6", "#7FC9C2", "#3E9E97", "#0E5F5A"))(100)
+nv <- (fig$d_change - min(fig$d_change)) / diff(range(fig$d_change))   # value gradient
+fig$fill_color <- tramp[pmax(1, round(nv * 99) + 1)]
+off <- 0.04 * diff(range(c(fig$lo, fig$hi, 0), na.rm = TRUE))
+fig$lab_x  <- ifelse(fig$d_change >= 0, fig$hi + off, fig$lo - off) * 1.1
+fig$lab_hj <- ifelse(fig$d_change >= 0, 0, 1)
+cat("\n=== Fig. 4E plotted values ===\n"); print(fig[, c("cond", "y", "d_change", "lo", "hi", "fill_color")], digits = 3)
+
+# significance brackets are NOT drawn (added by hand in the figure file); the
+# stars for the four intended brackets are printed here from the 15-pair family
+br <- data.frame(from = c("Single AI Default", "Single AI Default", "Dual AI Default", "Dual AI Default"),
+                 to   = c("Single AI Averse", "Single AI Seeking", "Dual AI Opposition", "Dual AI Balanced"))
+k <- match(paste(br$from, br$to), paste(pw6$g1, pw6$g2))
+br$diff <- -pw6$diff_d_change[k]          # later minus earlier condition (e.g. Averse - Default)
+br$perm_p <- pw6$perm_p[k]; br$p_fdr15 <- pw6$p_fdr15[k]; br$p_fdr_within6 <- pw6$p_fdr_within6[k]
+br$stars_fdr15 <- stars(br$p_fdr15); br$stars_within6 <- stars(br$p_fdr_within6)
+cat("\n=== Fig. 4E bracket stars (to add by hand) ===\n"); print(br, row.names = FALSE, digits = 3)
+
+YLIM <- c(0.4, 5.6)
+W_STRIP <- 21.5; X_OUT <- 4.5; X_IN <- X_OUT + 10.8; X_TITLE_HJ <- 0.68   # label strip (pt) / x-title centring
+Y_LAB <- c(4.55, 3.45)   # slot-4 sub-label anchors: "Averse" ends here (top-aligned), "Seeking" starts here (bottom-aligned)
+p_main <- ggplot(fig) +
   geom_vline(xintercept = 0, color = "black", linewidth = 0.7) +
-  geom_col(aes(fill = fill_color), color = "black", width = 0.65, linewidth = 0) +
-  geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.3, linewidth = 0.5) +
-  geom_text(aes(x = lab_x * 1.1, label = sprintf("%.3f", d_change), hjust = lab_hj),
+  geom_rect(aes(xmin = pmin(0, d_change), xmax = pmax(0, d_change),
+                ymin = y - half, ymax = y + half, fill = fill_color)) +
+  geom_errorbar(data = subset(fig, !sub), aes(y = y, xmin = lo, xmax = hi),
+                width = 0.3, linewidth = 0.5, orientation = "y") +
+  geom_errorbar(data = subset(fig, sub), aes(y = y, xmin = lo, xmax = hi),
+                width = 0.18, linewidth = 0.5, orientation = "y") +
+  geom_text(aes(x = lab_x, y = y, label = sprintf("%.3f", d_change), hjust = lab_hj),
             family = "Avenir", size = 3) +
-  geom_point(color = "black", size = 3, shape = 18) +
+  geom_point(data = subset(fig, !sub), aes(x = d_change, y = y), color = "black", size = 3, shape = 18) +
+  geom_point(data = subset(fig, sub),  aes(x = d_change, y = y), color = "black", size = 2.7, shape = 18) +
   scale_fill_identity() +
-  scale_x_continuous(labels = number_format(accuracy = 0.01),
-                     expand = expansion(mult = c(0.10, 0.12))) +
-  labs(y = "Investment Experimental Condition", x = "Change in Cross-participant Portfolio Diversity") +
-  xlim(-0.6, 0.3) +
+  scale_x_continuous(limits = c(-0.6, 0.3), breaks = c(-0.6, -0.4, -0.2, 0, 0.2),
+                     labels = function(x) sprintf("%.1f", x)) +  # = the former xlim(-0.6, 0.3)
+  scale_y_continuous(limits = YLIM, expand = c(0, 0), breaks = sort(fig$y), labels = NULL) +
+  labs(x = "Change in Cross-participant Portfolio Diversity", y = NULL) +
   theme_classic() +
   theme(
     text = element_text(family = "Avenir", color = "black"),
     panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5),
     axis.line = element_blank(),
     axis.text.x = element_text(family = "Avenir", size = 9, color = "black"),
-    axis.text.y = element_text(family = "Avenir", size = 9, color = "black", angle = 90, hjust = 0.5),
-    axis.title.x = element_text(family = "Avenir", size = 12, color = "black",
-                                margin = margin(t = 12)),
-    axis.title.y = element_text(family = "Avenir", size = 12, color = "black",
-                                margin = margin(r = 12)),
+    axis.text.y = element_blank(),
+    axis.title.x = element_text(family = "Avenir", size = 12, color = "black", hjust = X_TITLE_HJ,
+                                margin = margin(t = 12)),   # hjust re-centres the title on the whole figure
+    axis.title.y = element_blank(),
     axis.ticks = element_line(color = "black", linewidth = 0.4),
     axis.ticks.length = unit(3, "pt"),
     panel.grid = element_blank(),
-    plot.margin = margin(t = 15, r = 40, b = 15, l = 15),
+    plot.margin = margin(t = 15, r = 40, b = 15, l = 0),
+    plot.background = element_rect(fill = "white", color = NA),
     legend.position = "none"
   )
+
+# y-axis labels as a separate strip (x in pt), so slot 4 can carry one shared
+# rotated "Single AI" (same column as the other first lines) plus two rotated
+# 7.5-pt sub-labels sharing the second-line column: "Averse" top-aligned at the
+# top of the slot (y = 4.55), "Seeking" bottom-aligned at its bottom (y = 3.45),
+# leaving a ~4-pt gap between them and ~7 pt to the neighbouring "Default" labels.
+# Rotated label pairs match the former two-line tick labels (9 pt, ~10.8 pt pitch).
+lbl <- data.frame(y = c(5, 3, 2, 1), outer = c("Single AI", "Dual AI", "Dual AI", "Dual AI"),
+                  inner = c("Default", "Default", "Opposition", "Balanced"))
+p_strip <- ggplot() +
+  geom_text(data = lbl, aes(x = X_OUT, y = y, label = outer), angle = 90, family = "Avenir", size = 9 / .pt) +
+  geom_text(data = lbl, aes(x = X_IN,  y = y, label = inner), angle = 90, family = "Avenir", size = 9 / .pt) +
+  annotate("text", x = X_OUT, y = 4, label = "Single AI", angle = 90, family = "Avenir", size = 9 / .pt) +
+  annotate("text", x = X_IN, y = Y_LAB, label = c("Averse", "Seeking"), hjust = c(1, 0),
+           angle = 90, family = "Avenir", size = 7.5 / .pt) +
+  scale_x_continuous(limits = c(0, W_STRIP), expand = c(0, 0)) +
+  scale_y_continuous(limits = YLIM, expand = c(0, 0)) +
+  labs(x = NULL, y = "Investment Experimental Condition") +
+  coord_cartesian(clip = "off") +
+  theme_void() +
+  theme(axis.title.y = element_text(family = "Avenir", size = 12, color = "black", angle = 90,
+                                    margin = margin(r = 12)),
+        plot.background = element_rect(fill = "white", color = NA),
+        plot.margin = margin(t = 15, r = 0, b = 15, l = 15))
+
+suppressPackageStartupMessages(library(patchwork))
+p <- p_strip + p_main + plot_layout(widths = unit(c(W_STRIP, 1), c("pt", "null"))) +
+  plot_annotation(theme = theme(plot.margin = margin(0, 0, 0, 0)))   # no extra outer margin: panel keeps its former rows
 print(p)
 ggsave(file.path(FIG_DIR, "diversity_single_vs_dual.png"), p,
        width = 4, height = 4.5, dpi = 500)
 cat(sprintf("\nSaved diversity_single_vs_dual.png in %s\n", SCRIPT_DIR))
+cat(sprintf("Plotted N = %d (%s)\n", sum(sapply(gidx6, length)),
+            paste(sprintf("%s %d", COND6, sapply(gidx6, length)), collapse = ", ")))

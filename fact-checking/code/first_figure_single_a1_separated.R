@@ -3,8 +3,10 @@ single_ai_processed$StanceRelationship <- factor(single_ai_processed$StanceRelat
                                                  levels = c("Baseline", "Echo Chamber",
                                                             "Moderate Opposition", "Strong Opposition"))
 
-single_ai_processed$PreCorrect <- ifelse(single_ai_processed$PreEva == df1$Truth, 1, 0)
-single_ai_processed$PostCorrect <- ifelse(single_ai_processed$PostEva == df1$Truth, 1, 0)
+# Score against the row's own Truth: process_single_ai_data() reorders rows, so
+# df1$Truth is not aligned with single_ai_processed (matched on ~51% of rows).
+single_ai_processed$PreCorrect <- ifelse(single_ai_processed$PreEva == single_ai_processed$Truth, 1, 0)
+single_ai_processed$PostCorrect <- ifelse(single_ai_processed$PostEva == single_ai_processed$Truth, 1, 0)
 single_ai_processed$IsDefault <- ifelse(single_ai_processed$AIStanceLabel == "Default", 1, 0)
 
 # ========================================

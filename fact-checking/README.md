@@ -103,7 +103,7 @@ latter carry platform identifiers. Both are available from the authors.
 | `first_figure_single_a1_separated.R` | `performance_comparison.png` — post-interaction performance ladder |
 | `first_figure_single_a2_separated.R` | Evaluative bias across news slants |
 | `first_figure_single_a3_separated.R` | `reply_turns_single.png`, `raddar_single.png` — conversation length, engagement profile |
-| `first_single_figure_a4.R` | Persuasion / backfire decomposition (four cells, τ = 0.1) |
+| `first_single_figure_a4.R` | Persuasion / backfire decomposition (four cells, τ = 0.1); prints Table S16 (six revision categories, pooled biased vs default) |
 | `first_single_figure_a4_separated.R` | The same decomposition split by assistant stance |
 
 **Bias magnitude** (default / moderate / strong)

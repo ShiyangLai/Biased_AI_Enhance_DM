@@ -393,6 +393,9 @@ p <- ggplot(pos_main, aes(x = x_est, y = y_est)) +
                      labels = c("Default" = "Default AI(s)",
                                 "Biased"  = "Biased AI(s)")) +
   scale_color_manual(values = DOM_COL, name = NULL) +
+  # numeric SD ticks (Fig. 4B revision, Nov 2026)
+  scale_x_continuous(breaks = c(-0.10, -0.05, 0, 0.05, 0.10), labels = function(x) sprintf("%.2f", x)) +
+  scale_y_continuous(breaks = c(-0.6, -0.4, -0.2, 0, 0.2, 0.4), labels = function(x) sprintf("%.1f", x)) +
   coord_cartesian(xlim = c(-0.125, 0.105), ylim = c(-0.70, 0.52)) +
   labs(x = "Objective Performance (SD from domain mean)",
        y = "Perceived Improvement (SD from domain mean)") +
@@ -401,15 +404,21 @@ p <- ggplot(pos_main, aes(x = x_est, y = y_est)) +
     text = element_text(family = "Avenir", color = "black"),
     panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5),
     axis.line = element_blank(),
-    axis.ticks = element_blank(),
-    axis.text = element_blank(),
-    axis.title.x = element_text(family = "Avenir", size = 12, margin = margin(t = 8)),
-    axis.title.y = element_text(family = "Avenir", size = 12, margin = margin(r = 8)),
+    axis.ticks = element_line(color = "black", linewidth = 0.4),
+    axis.ticks.length = unit(3, "pt"),
+    axis.text = element_text(family = "Avenir", size = 8, color = "black"),
+    axis.text.x = element_text(margin = margin(t = 1.2)),
+    axis.text.y = element_text(margin = margin(r = 1.2)),
+    # the tick text takes exactly the space the outer margin and title padding
+    # used to (l 12 -> 0, title r 8 -> 1.96; b 6 -> 0, title t 8 -> 1.80), so the
+    # panel keeps its former pixel position and slide-placed labels stay aligned
+    axis.title.x = element_text(family = "Avenir", size = 12, margin = margin(t = 1.8021)),
+    axis.title.y = element_text(family = "Avenir", size = 12, margin = margin(r = 1.9643)),
     panel.grid = element_blank(),
     legend.position = "bottom",
     legend.text = element_text(family = "Avenir", size = 9),
     legend.box.margin = margin(t = -6),
-    plot.margin = margin(t = 12, r = 15, b = 6, l = 12)
+    plot.margin = margin(t = 12, r = 15, b = 0, l = 0)
   ) +
   guides(shape = guide_legend(override.aes = list(fill = "grey45", color = "white")),
          color = guide_legend(override.aes = list(alpha = 1, shape = 15, size = 4)))
