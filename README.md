@@ -1,4 +1,4 @@
-# Biased AI Enhances Human Performance But Reduces Perceived Helpfulness
+# Biased AI Can Improve Performance and Preserve Diversity but Reduces Perceived Helpfulness
 
 Replication materials for a set of experiments on how the stance of an LLM
 assistant shapes human judgement — whether stance-diverse advice improves

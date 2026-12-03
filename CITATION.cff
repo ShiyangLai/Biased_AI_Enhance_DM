@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use these materials, please cite them as below."
+type: software
+title: >-
+  Replication materials for "Biased AI can improve performance and
+  preserve diversity but reduces perceived helpfulness"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/ShiyangLai/Biased_AI_Enhance_DM"
+abstract: >-
+  Code, anonymized experimental data, and study materials for three
+  experiments on how the stance of an AI assistant shapes human judgment
+  and decision-making: a fact-checking experiment with politically steered
+  assistants, an investment experiment with risk-steered assistants, and a
+  graduate-classroom field study with working-style-steered coding
+  assistants.
+keywords:
+  - large language models
+  - AI bias
+  - human-AI interaction
+  - decision-making
+  - pluralistic alignment
+  - misinformation
+  - investment
+  - education
+# Optional: add each author's ORCID on its own line under their name, e.g.
+#     orcid: "https://orcid.org/0000-0000-0000-0000"
+authors:
+  - given-names: Shiyang
+    family-names: Lai
+    affiliation: "University of Chicago"
+  - given-names: Jiwoong
+    family-names: Choi
+    affiliation: "University of Chicago"
+  - given-names: Junsol
+    family-names: Kim
+    affiliation: "University of Chicago"
+  - given-names: Nadav
+    family-names: Kunievsky
+    affiliation: "University of Chicago"
+  - given-names: Yujin
+    family-names: Potter
+    affiliation: "University of California, Berkeley"
+  - given-names: James
+    family-names: Evans
+    affiliation: "University of Chicago; Santa Fe Institute"
