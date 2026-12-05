@@ -321,13 +321,13 @@ panel_split <- function(v, ylab, shp, c_in, c_mid, c_out, acc = 0.01, show_x = T
   ry <- rx * (ysp * (1 + top_mult + bot_mult)) / 1.95
   p <- ggplot() + c(if (duo) ladder_layers(v2, shp, rx, ry, a2) else list(),
                     ladder_layers(v, shp, rx, ry, 1))
-  if (duo && !is.null(key)) {        # inline opaque/transparent key
-    # anchor the rows to the TOP OF THE DATA (yr[2]), i.e. just below the bracket
-    # headroom, so brackets drawn above the ladders never run into the key
+  if (duo && !is.null(key)) {        # inline opaque/transparent key, upper right
+    # anchor the rows to the PANEL TOP (yr[2] + top_mult * ysp) rather than to the
+    # data, so the key stays in the corner when top_mult changes
     # key rows/squares sized as fractions of the DISPLAYED y range (D), so the key
     # keeps the same look whatever top_mult/bot_mult are
     D <- ysp * (1 + top_mult + bot_mult)
-    kx <- key_x; kw <- 0.10; ky <- yr[2] - c(0.0200, 0.0712) * D
+    kx <- key_x; kw <- 0.10; ky <- yr[2] + top_mult * ysp - c(0.0465, 0.0977) * D
     p <- p +
       annotate("rect", xmin = kx, xmax = kx + kw, ymin = ky - 0.014 * D,
                ymax = ky + 0.014 * D, fill = c_mid, alpha = c(1, a2)) +
@@ -368,9 +368,7 @@ p1 <- panel_split(viz_perf3, "Assignment Performance", "star",
                   "#228B22", "#66C266", "#BBE5BB",
                   acc = 0.01, show_x = FALSE, ytit_r = 8, mc0 = "#006400",
                   v2 = viz_memo3, key = c("Coding", "Memo"),
-                  # default head/foot room; the Coding/Memo key sits in the empty
-                  # upper-left area above Default, just below the bracket headroom
-                  key_x = -0.30, ybreaks = seq(6, 12, 0.5))
+                  ybreaks = seq(6, 12, 0.5))   # Coding/Memo key: upper-right corner
 p2 <- panel_split(viz_rt3, "log(1+Number of Reply Turns)", 21,
                   "#8B4513", "#A0522D", "#D2B48C",   # brown box family: saddle / sienna / tan
                   acc = 0.01, show_x = FALSE, ytit_r = 12, mc0 = "#654321")
