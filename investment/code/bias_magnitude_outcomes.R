@@ -398,8 +398,12 @@ tintc <- function(cc, f) colorRampPalette(c("white", cc))(101)[round(f * 100) + 
 # HEAD/FOOT: the boxes fill ~70% of the panel height, with ~25% left free above
 # them for significance brackets (added in PowerPoint) and ~5% below.
 HEAD <- 0.36; FOOT <- 0.07
-# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round)
-NICE_BREAKS <- scales::breaks_extended(Q = c(1, 5, 2, 4))
+# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round),
+# placed on multiples of the step (4.6, 4.8, ... rather than 4.5, 4.7, ...)
+NICE_BREAKS <- function(l) {
+  s <- min(diff(scales::breaks_extended(Q = c(1, 5, 2, 4))(l)))
+  round(seq(ceiling(min(l) / s - 1e-9) * s, max(l) + 1e-9, by = s), 10)
+}
 # w0 = width multiplier for the DEFAULT column's ladder (the not-yet-split
 #      bar); 1 = same width as the split columns. Adjust per call or here.
 panel_split <- function(v, ylab, shp, c_in, c_mid, c_out, acc = 0.01, show_x = TRUE,
@@ -479,6 +483,8 @@ panel_split <- function(v, ylab, shp, c_in, c_mid, c_out, acc = 0.01, show_x = T
 # per-panel y-range: automatic (outer 99% span + FOOT / HEAD); or pass hard
 # limits `ylim = c(lo, hi)` in the panel's DATA units (panel 1 data are raw M2,
 # e.g. ylim = c(-0.036, -0.016)), or tune `head` / `foot` per call.
+# Bracket headroom: head = 0.16 leaves ~13% of the panel free above the boxes
+# (one bracket), 0.22 ~17% (one and a half), 0.28 ~21% (two), default HEAD 0.36 ~25%.
 p1 <- panel_split(viz_perf5, expression("Post-interaction Active M"^2~""), "star",
                   "#228B22", "#66C266", "#BBE5BB",
                   acc = 0.01, ymul = 100,      # axis in units of 10^-2 -> 2-digit ticks
@@ -486,13 +492,13 @@ p1 <- panel_split(viz_perf5, expression("Post-interaction Active M"^2~""), "star
                   mc0 = "#006400")  # green family, direction-colored stars; deep-green Default marker
 p2 <- panel_split(viz_fu5, "Follow-up Participation Rate", 21,
                   "#8B4513", "#A0522D", "#D2B48C",
-                  acc = 0.01, show_x = FALSE, ytit_r = 12,
+                  acc = 0.01, show_x = FALSE, ytit_r = 12, head = 0.22,
                   mc0 = "#654321")   # circles, brown ramp (saddle/sienna/tan); dark-brown Default marker
 # (swap viz_fu5 -> viz_rt5 and the label back to "Number of Reply Turns"
 #  to plot the pre-registered turn count instead)
 p3 <- panel_split(viz_conf5, "Post-interaction Confidence", 22,
                   "#FF8C00", "#FFA500", "#FFB347",
-                  acc = 0.01, ytit_r = 12,
+                  acc = 0.01, ytit_r = 12, head = 0.22,
                   mc0 = "#D2691E")       # squares, deep orange (pre-split ramp); deep-orange Default marker
 pc <- p1 / p2 / p3
 print(pc)

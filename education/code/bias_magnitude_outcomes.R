@@ -368,13 +368,16 @@ p1 <- panel_split(viz_perf3, "Assignment Performance", "star",
                   "#228B22", "#66C266", "#BBE5BB",
                   acc = 0.01, show_x = FALSE, ytit_r = 8, mc0 = "#006400",
                   v2 = viz_memo3, key = c("Coding", "Memo"),
-                  ybreaks = seq(6, 12, 0.5))   # Coding/Memo key: upper-right corner
+                  ybreaks = seq(6, 12, 0.5),   # Coding/Memo key: upper-right corner
+                  top_mult = 0.44)             # bracket headroom ~29% of the panel (key + brackets)
 p2 <- panel_split(viz_rt3, "log(1+Number of Reply Turns)", 21,
                   "#8B4513", "#A0522D", "#D2B48C",   # brown box family: saddle / sienna / tan
-                  acc = 0.01, show_x = FALSE, ytit_r = 12, mc0 = "#654321")
+                  acc = 0.01, show_x = FALSE, ytit_r = 12, mc0 = "#654321",
+                  top_mult = 0.20)             # ~16% headroom: about 1.3 brackets
 p3 <- panel_split(viz_perc3, "Perceived Helpfulness", 22,
                   "#FF8C00", "#FFA500", "#FFB347",   # orange box family: dark orange / orange / peach
-                  acc = 0.01, ytit_r = 12, mc0 = "#D2691E")
+                  acc = 0.01, ytit_r = 12, mc0 = "#D2691E",
+                  top_mult = 0.20)             # ~16% headroom: about 1.3 brackets
 pc <- p1 / p2 / p3
 pc
 save_png(file.path(OUT, "bias_magnitude_outcomes.png"), pc, width = 4, height = 8, dpi = 500)

@@ -575,8 +575,12 @@ BW <- 0.10; bw_in <- BW*1.4; bw_mid <- BW*1.0; bw_out <- BW*0.7
 # the boxes fill ~70% of the panel height, with ~25% left free above them for
 # significance brackets (added in PowerPoint) and ~5% below.
 HEAD <- 0.36; FOOT <- 0.07
-# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round)
-NICE_BREAKS <- scales::breaks_extended(Q = c(1, 5, 2, 4))
+# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round),
+# placed on multiples of the step (4.6, 4.8, ... rather than 4.5, 4.7, ...)
+NICE_BREAKS <- function(l) {
+  s <- min(diff(scales::breaks_extended(Q = c(1, 5, 2, 4))(l)))
+  round(seq(ceiling(min(l) / s - 1e-9) * s, max(l) + 1e-9, by = s), 10)
+}
 prep <- function(v) { v$x <- match(v$BiasedCat, LV) - 1; v }        # 0/1/2
 
 # exact five-pointed star polygon centered on (cx, cy); rx/ry in data units
@@ -644,12 +648,14 @@ panel <- function(v, dark, c_in, c_mid, c_out, ylab, shp, acc = 0.01, show_x = T
 # Uniform ytit_r so the three y-axis titles sit on the same vertical line
 # (patchwork aligns the panel frames; unequal title margins would offset them).
 # y ranges: automatic (outer 99% span + FOOT / HEAD); pass ylim = c(lo, hi) to fix one.
+# Bracket headroom per panel: head = 0.16 leaves ~13% of the panel free above the
+# boxes (one bracket), 0.28 ~21% (two brackets), default HEAD 0.36 ~25%.
 p1 <- panel(viz_real, color_actual, color_actual_in, color_actual_mid, color_actual_out,
             "Post-Interaction Performance", "star",
-            acc = 0.01, show_x = FALSE, ytit_r = 12)                                  # five-pointed star
+            acc = 0.01, show_x = FALSE, ytit_r = 12, head = 0.16)                     # five-pointed star
 p2 <- panel(viz_convlen, color_convlen, color_convlen_in, color_convlen_mid, color_convlen_out,
             "Conversation Length", 17,
-            acc = 0.1, show_x = FALSE, ytit_r = 12)                                   # solid triangle
+            acc = 0.1, show_x = FALSE, ytit_r = 12, head = 0.28)                      # solid triangle
 p3 <- panel(viz_perc, color_perceived, color_perceived_in, color_perceived_mid, color_perceived_out,
             "Perceived Improvement", 15,
             acc = 0.01, ytit_r = 12)                                                  # solid rect
