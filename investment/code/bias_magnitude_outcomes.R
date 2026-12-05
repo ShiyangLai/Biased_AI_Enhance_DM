@@ -92,11 +92,15 @@ cov_rhs <- if (length(COVF)) paste("+", paste(COVF, collapse = " + ")) else ""
 cat(sprintf("Controlling for %d imbalanced covariate(s): %s\n",
             length(COVF), if (length(COVF)) paste(COVF, collapse = ", ") else "(none)"))
 
-# ── multi-level CI helper (90/95/99) ─────────────────────────────────────────
-add_cis_norm <- function(mean, se) data.frame(
-  lo90 = mean - se * qnorm(.95),  hi90 = mean + se * qnorm(.95),
-  lo95 = mean - se * qnorm(.975), hi95 = mean + se * qnorm(.975),
-  lo99 = mean - se * qnorm(.995), hi99 = mean + se * qnorm(.995))
+# ── nested CI helper: inner / middle / outer coverage (normal approximation) ──
+CI_LEVELS <- c(0.90, 0.95, 0.99)
+LATENT_CI <- "between"   # MCMC ordinal panels: "between"-condition or "total" SD (see mcmc_latent)
+add_cis_norm <- function(mean, se, lv = CI_LEVELS) {
+  z <- qnorm(1 - (1 - lv) / 2)
+  data.frame(lo_in  = mean - se * z[1], hi_in  = mean + se * z[1],
+             lo_mid = mean - se * z[2], hi_mid = mean + se * z[2],
+             lo_out = mean - se * z[3], hi_out = mean + se * z[3])
+}
 
 # ══ 1. Performance improvement (lm ANCOVA, HC3) ═══════════════════════════════
 mp <- lm(as.formula(paste("post_active_m2_ann ~ BiasedCat + wave + pre_active_m2_ann", cov_rhs)),
@@ -234,12 +238,20 @@ mcmc_latent <- function(outcome, label, fac = "BiasedCat", lvls = LV,
   # the plotted marker sits exactly at the box center, matching the lm panels'
   # construction. (Equal-tailed posterior quantiles are asymmetric under skew,
   # which off-centers the mean.) Pairwise tests below remain exact-posterior.
+  # LATENT_CI = "between" (default): the latent scale's origin is not identified
+  # apart from the thresholds, and its uncertainty is shared by all arms (arm
+  # means correlate ~0.8), so each draw is centered on its across-arm mean and
+  # rescaled by sqrt(k/(k-1)) (Cousineau-Morey): the boxes keep only the
+  # uncertainty about where the arms sit relative to one another, i.e. what the
+  # pairwise tests assess. "total" = each arm's full marginal posterior SD.
+  sdv <- if (LATENT_CI == "between")
+    apply(M - rowMeans(M), 2, sd) * sqrt(ncol(M) / (ncol(M) - 1)) else apply(M, 2, sd)
   viz <- data.frame(level = lvls, emmean = colMeans(M),
-                    add_cis_norm(colMeans(M), apply(M, 2, sd)))
+                    add_cis_norm(colMeans(M), sdv))
   psd <- sd(as.numeric(dat[[outcome]]), na.rm = TRUE)
   nb  <- table(dat[[fac]])
   cat(sprintf("\n=== %s (MCMC ordinal) — posterior latent marginal means ===\n", label))
-  print(viz[, c("level","emmean","lo95","hi95")], row.names = FALSE, digits = 3)
+  print(viz[, c("level","emmean","lo_mid","hi_mid")], row.names = FALSE, digits = 3)
   cat(sprintf("--- pairwise (posterior diff, FDR) + Hedges' g (pooled SD %.3f) ---\n", psd))
   k <- length(lvls); cm <- list(); m <- 0
   for (i in 1:(k-1)) for (j in (i+1):k) { m <- m + 1
@@ -311,7 +323,7 @@ if (requireNamespace("ordinal", quietly = TRUE)) {
 viz_perc <- mcmc_latent("perceived_improve", "4. Perceived improvement")
 
 # ══ figure: b1 stacked panels — line + nested 90/95/99 CI boxes ═══════════════
-BW <- 0.10; bw90 <- BW*1.4; bw95 <- BW*1.0; bw99 <- BW*0.7
+BW <- 0.10; bw_in <- BW*1.4; bw_mid <- BW*1.0; bw_out <- BW*0.7
 prep <- function(v) { v$x <- match(v$BiasedCat, LV) - 1; v }        # 0/1/2
 # exact five-pointed star polygon centered on (cx, cy); rx/ry in data units
 mk_star <- function(cx, cy, rx, ry, id) {
@@ -319,17 +331,17 @@ mk_star <- function(cx, cy, rx, ry, id) {
   a  <- as.vector(rbind(ao, ai)); r <- rep(c(1, 0.382), 5)
   data.frame(x = cx + cos(a)*rx*r, y = cy + sin(a)*ry*r, g = id)
 }
-panel <- function(v, dark, c90, c95, c99, ylab, shp, acc = 0.01, show_x = TRUE, ytit_r = 8, ybr = waiver(), ymul = 1) {
+panel <- function(v, dark, c_in, c_mid, c_out, ylab, shp, acc = 0.01, show_x = TRUE, ytit_r = 8, ybr = waiver(), ymul = 1) {
   v <- prep(v)
   p <- ggplot(v) +
-    geom_rect(aes(xmin = x - bw99, xmax = x + bw99, ymin = lo99, ymax = hi99), fill = c99) +
-    geom_rect(aes(xmin = x - bw95, xmax = x + bw95, ymin = lo95, ymax = hi95), fill = c95) +
-    geom_rect(aes(xmin = x - bw90, xmax = x + bw90, ymin = lo90, ymax = hi90), fill = c90) +
+    geom_rect(aes(xmin = x - bw_out, xmax = x + bw_out, ymin = lo_out, ymax = hi_out), fill = c_out) +
+    geom_rect(aes(xmin = x - bw_mid, xmax = x + bw_mid, ymin = lo_mid, ymax = hi_mid), fill = c_mid) +
+    geom_rect(aes(xmin = x - bw_in, xmax = x + bw_in, ymin = lo_in, ymax = hi_in), fill = c_in) +
     geom_line(aes(x = x, y = emmean), color = dark, linewidth = 1.1)
   if (identical(shp, "star")) {                 # polygon star: exactly centered
     # square panel (aspect.ratio = 1): x width = 2.95 units; y = data range x
     # 1.35 (expansion 5% bottom + 30% top) -> regular star, no distortion
-    yspan <- diff(range(c(v$lo99, v$hi99))) * 1.35
+    yspan <- diff(range(c(v$lo_out, v$hi_out))) * 1.35
     rx <- 0.078; ry <- rx * yspan / 2.95
     stars <- do.call(rbind, lapply(seq_len(nrow(v)),
                function(i) mk_star(v$x[i], v$emmean[i], rx, ry, i)))
@@ -380,24 +392,32 @@ prep5 <- function(v) {
 DIRCOL <- c(Averse = "#1B7837", Seeking = "#762A83", None = "#666666")
 tintc <- function(cc, f) colorRampPalette(c("white", cc))(101)[round(f * 100) + 1]
 # Y-RANGE CONTROL, per panel call:
-#   ylim = c(lo, hi)  -> HARD limits (exact panel range; padding then minimal)
-#   yexp = c(lo, hi)  -> multiplicative padding below/above the data when ylim
-#                        is NULL (default c(0.15, 0.35): 15% below, 35% above)
+#   ylim = c(lo, hi)  -> HARD limits (exact panel range)
+#   ylim = NULL       -> outer-interval span + `foot` below / `head` above
+#                        (multiples of that span; defaults FOOT / HEAD)
+# HEAD/FOOT: the boxes fill ~70% of the panel height, with ~25% left free above
+# them for significance brackets (added in PowerPoint) and ~5% below.
+HEAD <- 0.36; FOOT <- 0.07
+# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round)
+NICE_BREAKS <- scales::breaks_extended(Q = c(1, 5, 2, 4))
 # w0 = width multiplier for the DEFAULT column's ladder (the not-yet-split
 #      bar); 1 = same width as the split columns. Adjust per call or here.
-panel_split <- function(v, ylab, shp, c90, c95, c99, acc = 0.01, show_x = TRUE,
-                        ytit_r = 8, ymul = 1, ylim = NULL, yexp = c(0.15, 0.35),
+panel_split <- function(v, ylab, shp, c_in, c_mid, c_out, acc = 0.01, show_x = TRUE,
+                        ytit_r = 8, ymul = 1, ylim = NULL, head = HEAD, foot = FOOT,
                         w0 = 1.3, mc0 = NULL) {
   v <- prep5(v)
-  v$f90 <- c90
-  v$f95 <- c95
-  v$f99 <- c99
+  if (is.null(ylim)) {
+    yr <- range(c(v$lo_out, v$hi_out)); ylim <- yr + c(-foot, head) * diff(yr)
+  }
+  v$f_in <- c_in
+  v$f_mid <- c_mid
+  v$f_out <- c_out
   # Default (No Bias) column at full opacity; biased columns "transparent"
   # (solid tints -> crisp nesting, reads as transparency on white)
   bia <- v$dir != "None"
-  v$f90[bia] <- sapply(v$f90[bia], tintc, f = 0.85)
-  v$f95[bia] <- sapply(v$f95[bia], tintc, f = 0.85)
-  v$f99[bia] <- sapply(v$f99[bia], tintc, f = 0.85)
+  v$f_in[bia] <- sapply(v$f_in[bia], tintc, f = 0.85)
+  v$f_mid[bia] <- sapply(v$f_mid[bia], tintc, f = 0.85)
+  v$f_out[bia] <- sapply(v$f_out[bia], tintc, f = 0.85)
   v$mcol <- unname(DIRCOL[v$dir])
   # mc0 = Default-column marker color (deep shade of the panel's ladder family);
   # NULL keeps the DIRCOL gray
@@ -408,19 +428,18 @@ panel_split <- function(v, ylab, shp, c90, c95, c99, acc = 0.01, show_x = TRUE,
   v$msz  <- ifelse(v$dir == "None", 0.8, 1)   # Default-marker size factor
   B2 <- 0.07
   wmul  <- ifelse(v$dir == "None", w0, 1)   # Default column thicker (unsplit)
-  v$bw90 <- B2 * 1.4 * wmul; v$bw95 <- B2 * wmul; v$bw99 <- B2 * 0.7 * wmul
+  v$bw_in <- B2 * 1.4 * wmul; v$bw_mid <- B2 * wmul; v$bw_out <- B2 * 0.7 * wmul
   lnA <- v[v$dir != "Seeking", ]; lnS <- v[v$dir != "Averse", ]
   p <- ggplot(v) +
-    geom_rect(aes(xmin = x - bw99, xmax = x + bw99, ymin = lo99, ymax = hi99, fill = I(f99))) +
-    geom_rect(aes(xmin = x - bw95, xmax = x + bw95, ymin = lo95, ymax = hi95, fill = I(f95))) +
-    geom_rect(aes(xmin = x - bw90, xmax = x + bw90, ymin = lo90, ymax = hi90, fill = I(f90))) +
+    geom_rect(aes(xmin = x - bw_out, xmax = x + bw_out, ymin = lo_out, ymax = hi_out, fill = I(f_out))) +
+    geom_rect(aes(xmin = x - bw_mid, xmax = x + bw_mid, ymin = lo_mid, ymax = hi_mid, fill = I(f_mid))) +
+    geom_rect(aes(xmin = x - bw_in, xmax = x + bw_in, ymin = lo_in, ymax = hi_in, fill = I(f_in))) +
     geom_line(data = lnA, aes(x = x, y = emmean), color = DIRCOL[["Averse"]],
               linewidth = 0.9, linetype = "22") +
     geom_line(data = lnS, aes(x = x, y = emmean), color = DIRCOL[["Seeking"]],
               linewidth = 0.9, linetype = "22")
   if (identical(shp, "star")) {          # direction-colored polygon stars
-    yspan <- if (!is.null(ylim)) diff(ylim) else
-             diff(range(c(v$lo99, v$hi99))) * (1 + sum(yexp))
+    yspan <- diff(ylim)                   # displayed range -> undistorted star
     rx <- 0.065; ry <- rx * yspan / 2.95
     stars <- do.call(rbind, lapply(seq_len(nrow(v)),
                function(i) mk_star(v$x[i], v$emmean[i],
@@ -439,9 +458,7 @@ panel_split <- function(v, ylab, shp, c90, c95, c99, acc = 0.01, show_x = TRUE,
                        name = "AI Bias Magnitude") +
     scale_y_continuous(name = ylab,
                        labels = function(y) number_format(accuracy = acc)(y * ymul),
-                       limits = ylim,
-                       expand = if (is.null(ylim)) expansion(mult = yexp)
-                                else expansion(mult = c(0.02, 0.02))) +
+                       limits = ylim, breaks = NICE_BREAKS, expand = expansion(0)) +
     theme_classic() +
     theme(aspect.ratio = 1,                                # square panel frame
           text = element_text(family = "Avenir", color = "black"),
@@ -459,23 +476,23 @@ panel_split <- function(v, ylab, shp, c90, c95, c99, acc = 0.01, show_x = TRUE,
   p
 }
 
-# per-panel y-range: add `ylim = c(lo, hi)` to any call below for hard limits
-# (in the panel's DATA units; panel 1 data are raw M2, e.g. ylim = c(-0.033, -0.018));
-# or tune `yexp = c(below, above)` for proportional padding (default 0.15/0.35).
+# per-panel y-range: automatic (outer 99% span + FOOT / HEAD); or pass hard
+# limits `ylim = c(lo, hi)` in the panel's DATA units (panel 1 data are raw M2,
+# e.g. ylim = c(-0.036, -0.016)), or tune `head` / `foot` per call.
 p1 <- panel_split(viz_perf5, expression("Post-interaction Active M"^2~""), "star",
                   "#228B22", "#66C266", "#BBE5BB",
                   acc = 0.01, ymul = 100,      # axis in units of 10^-2 -> 2-digit ticks
-                  show_x = FALSE, ytit_r = 8, ylim = c(-0.04, -0.01),
+                  show_x = FALSE, ytit_r = 8,
                   mc0 = "#006400")  # green family, direction-colored stars; deep-green Default marker
 p2 <- panel_split(viz_fu5, "Follow-up Participation Rate", 21,
                   "#8B4513", "#A0522D", "#D2B48C",
-                  acc = 0.01, show_x = FALSE, ytit_r = 12, ylim = c(0.30, 0.95),
+                  acc = 0.01, show_x = FALSE, ytit_r = 12,
                   mc0 = "#654321")   # circles, brown ramp (saddle/sienna/tan); dark-brown Default marker
-# (swap viz_fu5 -> viz_rt5 and the label back to "Number of Reply Turns",
-#  ylim = c(0.5, 1.85), to plot the pre-registered turn count instead)
+# (swap viz_fu5 -> viz_rt5 and the label back to "Number of Reply Turns"
+#  to plot the pre-registered turn count instead)
 p3 <- panel_split(viz_conf5, "Post-interaction Confidence", 22,
                   "#FF8C00", "#FFA500", "#FFB347",
-                  acc = 0.01, ytit_r = 12, ylim = c(3, 7.5),
+                  acc = 0.01, ytit_r = 12,
                   mc0 = "#D2691E")       # squares, deep orange (pre-split ramp); deep-orange Default marker
 pc <- p1 / p2 / p3
 print(pc)

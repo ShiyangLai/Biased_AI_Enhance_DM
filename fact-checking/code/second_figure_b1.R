@@ -296,11 +296,20 @@ get_model_results_with_hedges_g <- function(model, model_name, data = complete_d
 
     mean_pooled_sd <- mean(pooled_sd_samples)
 
+    # Between-condition SD (for the figure's boxes): the latent scale's origin is
+    # not identified apart from the thresholds, and its uncertainty is shared by
+    # all arms (arm means correlate ~0.85+), so center each posterior draw on its
+    # across-arm mean and rescale by sqrt(k/(k-1)) (Cousineau-Morey). This keeps
+    # only the uncertainty about where the arms sit relative to one another.
+    Mdraw <- do.call(cbind, means); k_arm <- ncol(Mdraw)
+    SD_between <- apply(Mdraw - rowMeans(Mdraw), 2, sd) * sqrt(k_arm / (k_arm - 1))
+
     # Marginal means (posterior mean + SD kept for sibling-style viz)
     marginal_means <- data.frame(
       BiasedCat = names(means),
       Mean = sapply(means, mean),
       SD = sapply(means, sd),
+      SD_between = SD_between,
       Lower_CI = sapply(means, function(x) quantile(x, 0.025)),
       Upper_CI = sapply(means, function(x) quantile(x, 0.975)),
       row.names = NULL
@@ -499,15 +508,19 @@ cat("\n=== Causal mediation: No Bias -> Strong Bias (UID-clustered) ===\n")
 print(summary(med_fit))
 
 # =================================
-# Prepare data for visualization (sibling style: normal-approx 90/95/99 CIs)
+# Prepare data for visualization (sibling style: normal-approx nested CIs)
 # =================================
 LV <- c("No Bias", "Moderate Bias", "Strong Bias")
 
-# multi-level CI helper (90/95/99), as in bias_magnitude_outcomes.R
-add_cis_norm <- function(mean, se) data.frame(
-  lo90 = mean - se * qnorm(.95),  hi90 = mean + se * qnorm(.95),
-  lo95 = mean - se * qnorm(.975), hi95 = mean + se * qnorm(.975),
-  lo99 = mean - se * qnorm(.995), hi99 = mean + se * qnorm(.995))
+# nested CI boxes, inner / middle / outer coverage (normal approximation),
+# as in bias_magnitude_outcomes.R
+CI_LEVELS <- c(0.90, 0.95, 0.99)
+add_cis_norm <- function(mean, se, lv = CI_LEVELS) {
+  z <- qnorm(1 - (1 - lv) / 2)
+  data.frame(lo_in  = mean - se * z[1], hi_in  = mean + se * z[1],
+             lo_mid = mean - se * z[2], hi_mid = mean + se * z[2],
+             lo_out = mean - se * z[3], hi_out = mean + se * z[3])
+}
 
 # emmeans-based viz (lmer panels): mean +/- z * SE
 viz_from_emm <- function(mm) {
@@ -516,10 +529,15 @@ viz_from_emm <- function(mm) {
 }
 # MCMCglmm-based viz: posterior mean +/- z * posterior SD (normal approximation:
 # symmetric, so the plotted marker sits exactly at the box center, matching the
-# lm/lmer panels' construction; pairwise tests above remain exact-posterior)
+# lm/lmer panels' construction; pairwise tests above remain exact-posterior).
+# LATENT_CI = "between": boxes use the between-condition SD (shared latent-origin
+#   uncertainty removed; see SD_between above), matching the pairwise tests;
+#   "total": the arm's full marginal posterior SD.
+LATENT_CI <- "between"
 viz_from_mcmc <- function(mm) {
+  sdv <- if (LATENT_CI == "between") mm$SD_between else mm$SD
   data.frame(BiasedCat = as.character(mm$BiasedCat), emmean = mm$Mean,
-             add_cis_norm(mm$Mean, mm$SD))
+             add_cis_norm(mm$Mean, sdv))
 }
 
 viz_real    <- viz_from_emm(results_with_hedges$real$marginal_means)
@@ -528,7 +546,7 @@ viz_perc    <- viz_from_mcmc(results_with_hedges$perceived$marginal_means)
 
 cat("\n=== VISUALIZATION DATA (emmean and 95% band) ===\n")
 for (nm in c("viz_real", "viz_convlen", "viz_perc")) {
-  cat("\n", nm, ":\n"); print(get(nm)[, c("BiasedCat", "emmean", "lo95", "hi95")], digits = 4)
+  cat("\n", nm, ":\n"); print(get(nm)[, c("BiasedCat", "emmean", "lo_mid", "hi_mid")], digits = 4)
 }
 
 # ==================================
@@ -536,23 +554,29 @@ for (nm in c("viz_real", "viz_convlen", "viz_perc")) {
 # ==================================
 # Panel 1 — objective improvement (green)
 color_actual <- "#006400"      # Dark green
-color_actual_90 <- "#228B22"   # Forest green
-color_actual_95 <- "#66C266"   # Light forest green
-color_actual_99 <- "#BBE5BB"   # Soft mint green
+color_actual_in <- "#228B22"   # Forest green
+color_actual_mid <- "#66C266"   # Light forest green
+color_actual_out <- "#BBE5BB"   # Soft mint green
 
 # Panel 2 — conversation length (brown)
 color_convlen <- "#654321"    # Dark brown
-color_convlen_90 <- "#8B4513" # Saddle brown
-color_convlen_95 <- "#A0522D" # Sienna
-color_convlen_99 <- "#D2B48C" # Tan
+color_convlen_in <- "#8B4513" # Saddle brown
+color_convlen_mid <- "#A0522D" # Sienna
+color_convlen_out <- "#D2B48C" # Tan
 
 # Panel 3 — perceived improvement (orange)
 color_perceived <- "#D2691E"    # Chocolate (dark orange-brown)
-color_perceived_90 <- "#FF8C00" # Dark orange
-color_perceived_95 <- "#FFA500" # Orange
-color_perceived_99 <- "#FFB347" # Peach (light but visible orange)
+color_perceived_in <- "#FF8C00" # Dark orange
+color_perceived_mid <- "#FFA500" # Orange
+color_perceived_out <- "#FFB347" # Peach (light but visible orange)
 
-BW <- 0.10; bw90 <- BW*1.4; bw95 <- BW*1.0; bw99 <- BW*0.7
+BW <- 0.10; bw_in <- BW*1.4; bw_mid <- BW*1.0; bw_out <- BW*0.7
+# y range = outer-interval span + FOOT below / HEAD above (multiples of the span):
+# the boxes fill ~70% of the panel height, with ~25% left free above them for
+# significance brackets (added in PowerPoint) and ~5% below.
+HEAD <- 0.36; FOOT <- 0.07
+# tick steps of 1/2/4/5 x 10^k only (no 2.5 steps, which 2-decimal labels would round)
+NICE_BREAKS <- scales::breaks_extended(Q = c(1, 5, 2, 4))
 prep <- function(v) { v$x <- match(v$BiasedCat, LV) - 1; v }        # 0/1/2
 
 # exact five-pointed star polygon centered on (cx, cy); rx/ry in data units
@@ -562,22 +586,25 @@ mk_star <- function(cx, cy, rx, ry, id) {
   data.frame(x = cx + cos(a)*rx*r, y = cy + sin(a)*ry*r, g = id)
 }
 
-panel <- function(v, dark, c90, c95, c99, ylab, shp, acc = 0.01, show_x = TRUE, ytit_r = 8, ybr = waiver(), ymul = 1,
-                  ylim = NULL) {
-  # ylim: optional c(lower, upper) for the y-axis. Applied via coord_cartesian,
-  # so out-of-range box portions are clipped visually, not dropped. NULL keeps
-  # the automatic range (data span + 5%/30% expansion).
+panel <- function(v, dark, c_in, c_mid, c_out, ylab, shp, acc = 0.01, show_x = TRUE, ytit_r = 8, ybr = NICE_BREAKS, ymul = 1,
+                  ylim = NULL, head = HEAD, foot = FOOT) {
+  # ylim: optional c(lower, upper) for the y-axis, applied via coord_cartesian
+  # (out-of-range box portions are clipped visually, not dropped); the panel
+  # shows exactly that range. NULL = automatic: the outer-interval span plus
+  # `foot` below and `head` above (multiples of that span).
   v <- prep(v)
+  if (is.null(ylim)) {
+    yr <- range(c(v$lo_out, v$hi_out)); ylim <- yr + c(-foot, head) * diff(yr)
+  }
   p <- ggplot(v) +
-    geom_rect(aes(xmin = x - bw99, xmax = x + bw99, ymin = lo99, ymax = hi99), fill = c99) +
-    geom_rect(aes(xmin = x - bw95, xmax = x + bw95, ymin = lo95, ymax = hi95), fill = c95) +
-    geom_rect(aes(xmin = x - bw90, xmax = x + bw90, ymin = lo90, ymax = hi90), fill = c90) +
+    geom_rect(aes(xmin = x - bw_out, xmax = x + bw_out, ymin = lo_out, ymax = hi_out), fill = c_out) +
+    geom_rect(aes(xmin = x - bw_mid, xmax = x + bw_mid, ymin = lo_mid, ymax = hi_mid), fill = c_mid) +
+    geom_rect(aes(xmin = x - bw_in, xmax = x + bw_in, ymin = lo_in, ymax = hi_in), fill = c_in) +
     geom_line(aes(x = x, y = emmean), color = dark, linewidth = 1.1)
   if (identical(shp, "star")) {                 # polygon star: exactly centered
     # square panel (aspect.ratio = 1): x width = 2.95 units; y = displayed range
-    # x 1.35 (expansion 5% bottom + 30% top) -> regular star, no distortion.
-    # With a manual ylim, the displayed range is diff(ylim) instead of the data span.
-    yspan <- (if (is.null(ylim)) diff(range(c(v$lo99, v$hi99))) else diff(ylim)) * 1.35
+    # (exactly diff(ylim)) -> regular star, no distortion.
+    yspan <- diff(ylim)
     rx <- 0.078; ry <- rx * yspan / 2.95
     stars <- do.call(rbind, lapply(seq_len(nrow(v)),
                function(i) mk_star(v$x[i], v$emmean[i], rx, ry, i)))
@@ -586,14 +613,14 @@ panel <- function(v, dark, c90, c95, c99, ylab, shp, acc = 0.01, show_x = TRUE, 
   } else {
     p <- p + geom_point(aes(x = x, y = emmean), color = dark, shape = shp, size = 2.2)
   }
-  if (!is.null(ylim)) p <- p + coord_cartesian(ylim = ylim)
+  p <- p + coord_cartesian(ylim = ylim)
   p <- p +
     scale_x_continuous(breaks = 0:2, labels = c("Default", "Moderate Bias", "Strong Bias"), limits = c(-0.35, 2.6),
                        name = "AI Bias Magnitude") +
     scale_y_continuous(name = ylab,
                        labels = function(y) scales::number_format(accuracy = acc)(y * ymul),
                        breaks = ybr,
-                       expand = expansion(mult = c(0.05, 0.30))) +  # top headroom
+                       expand = expansion(0)) +                    # ylim = exact range
     theme_classic() +
     theme(aspect.ratio = 1,                                # square panel frame
           text = element_text(family = "Avenir", color = "black"),
@@ -616,15 +643,21 @@ panel <- function(v, dark, c90, c95, c99, ylab, shp, acc = 0.01, show_x = TRUE, 
 # ==================================
 # Uniform ytit_r so the three y-axis titles sit on the same vertical line
 # (patchwork aligns the panel frames; unequal title margins would offset them).
-p1 <- panel(viz_real, color_actual, color_actual_90, color_actual_95, color_actual_99,
+# y ranges: automatic (outer 99% span + FOOT / HEAD); pass ylim = c(lo, hi) to fix one.
+p1 <- panel(viz_real, color_actual, color_actual_in, color_actual_mid, color_actual_out,
             "Post-Interaction Performance", "star",
-            acc = 0.01, show_x = FALSE, ytit_r = 12, ylim = c(0.55, 0.75))                  # five-pointed star
-p2 <- panel(viz_convlen, color_convlen, color_convlen_90, color_convlen_95, color_convlen_99,
+            acc = 0.01, show_x = FALSE, ytit_r = 12)                                  # five-pointed star
+p2 <- panel(viz_convlen, color_convlen, color_convlen_in, color_convlen_mid, color_convlen_out,
             "Conversation Length", 17,
-            acc = 0.1, show_x = FALSE, ytit_r = 12, ylim = c(12, 33))                   # solid triangle
-p3 <- panel(viz_perc, color_perceived, color_perceived_90, color_perceived_95, color_perceived_99,
+            acc = 0.1, show_x = FALSE, ytit_r = 12)                                   # solid triangle
+p3 <- panel(viz_perc, color_perceived, color_perceived_in, color_perceived_mid, color_perceived_out,
             "Perceived Improvement", 15,
-            acc = 0.01, ytit_r = 8, ylim = c(-3, 10))                                  # solid rect
+            acc = 0.01, ytit_r = 12)                                                  # solid rect
+
+# The tight ranges use narrower tick labels; 4.6 pt extra left margin keeps the
+# panel frames on the same pixels as the previous version (PowerPoint overlays).
+frame_pad <- theme(plot.margin = margin(t = 10, r = 15, b = 6, l = 14.6))
+p1 <- p1 + frame_pad; p2 <- p2 + frame_pad; p3 <- p3 + frame_pad
 
 # Combine all three plots vertically
 p_combined <- p1 / p2 / p3

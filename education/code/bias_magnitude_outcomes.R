@@ -108,10 +108,14 @@ print(bal, row.names = FALSE, digits = 3)
 cat("(diagnostic only; the panel models carry a STUDENT FIXED EFFECT, which absorbs\n",
     "these prior-experience covariates and every other time-invariant student trait)\n")
 
-add_cis_norm <- function(mean, se) data.frame(
-  lo90 = mean - se * qnorm(.95),  hi90 = mean + se * qnorm(.95),
-  lo95 = mean - se * qnorm(.975), hi95 = mean + se * qnorm(.975),
-  lo99 = mean - se * qnorm(.995), hi99 = mean + se * qnorm(.995))
+# nested CI boxes: inner / middle / outer coverage (normal approximation)
+CI_LEVELS <- c(0.90, 0.95, 0.99)
+add_cis_norm <- function(mean, se, lv = CI_LEVELS) {
+  z <- qnorm(1 - (1 - lv) / 2)
+  data.frame(lo_in  = mean - se * z[1], hi_in  = mean + se * z[1],
+             lo_mid = mean - se * z[2], hi_mid = mean + se * z[2],
+             lo_out = mean - se * z[3], hi_out = mean + se * z[3])
+}
 
 means_out <- list(); contrasts_out <- list()
 
@@ -241,18 +245,18 @@ prep_split <- function(v, off = 0.16) {
   v[order(v$xm, v$dir), ]
 }
 # box fills / marker colors / box widths for ONE ladder
-style_split <- function(v, c90, c95, c99, mc0, w0, B2) {
-  v$f90 <- c90; v$f95 <- c95; v$f99 <- c99
+style_split <- function(v, c_in, c_mid, c_out, mc0, w0, B2) {
+  v$f_in <- c_in; v$f_mid <- c_mid; v$f_out <- c_out
   bia <- v$dir != "None"
-  v$f90[bia] <- sapply(v$f90[bia], tintc, f = 0.85)
-  v$f95[bia] <- sapply(v$f95[bia], tintc, f = 0.85)
-  v$f99[bia] <- sapply(v$f99[bia], tintc, f = 0.85)
+  v$f_in[bia] <- sapply(v$f_in[bia], tintc, f = 0.85)
+  v$f_mid[bia] <- sapply(v$f_mid[bia], tintc, f = 0.85)
+  v$f_out[bia] <- sapply(v$f_out[bia], tintc, f = 0.85)
   v$mcol <- unname(DIRCOL[v$dir])
   if (!is.null(mc0)) v$mcol[v$dir == "None"] <- mc0
   v$ocol <- ifelse(v$dir == "None", v$mcol, "white")
   v$msz <- ifelse(v$dir == "None", 0.8, 1)
   wmul <- ifelse(v$dir == "None", w0, 1)
-  v$bw90 <- B2 * 1.4 * wmul; v$bw95 <- B2 * wmul; v$bw99 <- B2 * 0.7 * wmul
+  v$bw_in <- B2 * 1.4 * wmul; v$bw_mid <- B2 * wmul; v$bw_out <- B2 * 0.7 * wmul
   v
 }
 # one ladder's layers (nested boxes + the two dashed direction lines + markers) at opacity a
@@ -262,12 +266,12 @@ ladder_layers <- function(v, shp, rx, ry, a = 1) {
   # its fill, unlike the white-edged biased stars) keeps a solid edge
   if (a < 1) v$ocol <- alpha(v$ocol, a)
   L <- list(
-    geom_rect(data = v, aes(xmin = x - bw99, xmax = x + bw99, ymin = lo99, ymax = hi99,
-                            fill = I(f99)), alpha = a),
-    geom_rect(data = v, aes(xmin = x - bw95, xmax = x + bw95, ymin = lo95, ymax = hi95,
-                            fill = I(f95)), alpha = a),
-    geom_rect(data = v, aes(xmin = x - bw90, xmax = x + bw90, ymin = lo90, ymax = hi90,
-                            fill = I(f90)), alpha = a),
+    geom_rect(data = v, aes(xmin = x - bw_out, xmax = x + bw_out, ymin = lo_out, ymax = hi_out,
+                            fill = I(f_out)), alpha = a),
+    geom_rect(data = v, aes(xmin = x - bw_mid, xmax = x + bw_mid, ymin = lo_mid, ymax = hi_mid,
+                            fill = I(f_mid)), alpha = a),
+    geom_rect(data = v, aes(xmin = x - bw_in, xmax = x + bw_in, ymin = lo_in, ymax = hi_in,
+                            fill = I(f_in)), alpha = a),
     geom_line(data = v[v$dir != "Novelty", ], aes(x = x, y = emmean),
               color = DIRCOL[["Reliability"]], linewidth = 0.9, linetype = "22", alpha = a),
     geom_line(data = v[v$dir != "Reliability", ], aes(x = x, y = emmean),
@@ -289,35 +293,44 @@ ladder_layers <- function(v, shp, rx, ry, a = 1) {
 # right of the primary at each x slot; the direction fan-out widens and the boxes
 # narrow so both ladders fit inside the unchanged x limits, which keeps this panel
 # aligned with the panels stacked below it.
-panel_split <- function(v, ylab, shp, c90, c95, c99, acc = 0.01, show_x = TRUE,
+panel_split <- function(v, ylab, shp, c_in, c_mid, c_out, acc = 0.01, show_x = TRUE,
                         ytit_r = 8, w0 = 1.3, mc0 = NULL, dlabels = FALSE,
                         v2 = NULL, key = NULL, a2 = 0.40,
-                        # y headroom as a multiple of the data span; raise top_mult
-                        # for more room above the ladders (significance brackets)
-                        top_mult = 0.525, bot_mult = 0.225, ybreaks = waiver()) {
+                        # y room as multiples of the outer (99%) data span: the boxes
+                        # fill ~70% of the panel, ~25% stays free above them for
+                        # significance brackets (added in PowerPoint), ~5% below.
+                        # key_x = left edge of the key.
+                        top_mult = 0.36, bot_mult = 0.07,
+                        # tick steps of 1/2/4/5 x 10^k only (no 2.5 steps,
+                        # which 2-decimal labels would round)
+                        ybreaks = scales::breaks_extended(Q = c(1, 5, 2, 4)),
+                        key_x = 1.10) {
   duo <- !is.null(v2)
   off <- if (duo) 0.26  else 0.16    # direction fan-out at "Biased"
   B2  <- if (duo) 0.045 else 0.06    # box half-width unit
   nud <- if (duo) 0.085 else 0       # primary left of the slot, overlay right
   rx  <- if (duo) 0.038 else 0.05    # star radius
-  v <- style_split(prep_split(v, off), c90, c95, c99, mc0, w0, B2); v$x <- v$x - nud
+  v <- style_split(prep_split(v, off), c_in, c_mid, c_out, mc0, w0, B2); v$x <- v$x - nud
   if (duo) {
-    v2 <- style_split(prep_split(v2, off), c90, c95, c99, mc0, w0, B2); v2$x <- v2$x + nud
+    v2 <- style_split(prep_split(v2, off), c_in, c_mid, c_out, mc0, w0, B2); v2$x <- v2$x + nud
   }
-  yr <- range(c(v$lo99, v$hi99, if (duo) c(v2$lo99, v2$hi99))); ysp <- diff(yr)
+  yr <- range(c(v$lo_out, v$hi_out, if (duo) c(v2$lo_out, v2$hi_out))); ysp <- diff(yr)
   # star aspect: the panel is aspect.ratio = 1 over an x span of 1.95, so ry must be
   # scaled by the ACTUAL plotted y span (data + head/foot room). Using a fixed factor
   # here flattens the markers whenever top_mult/bot_mult change.
   ry <- rx * (ysp * (1 + top_mult + bot_mult)) / 1.95
   p <- ggplot() + c(if (duo) ladder_layers(v2, shp, rx, ry, a2) else list(),
                     ladder_layers(v, shp, rx, ry, 1))
-  if (duo && !is.null(key)) {        # inline opaque/transparent key, upper right
-    # anchor the rows to the PANEL TOP (yr[2] + top_mult * ysp) rather than to the
-    # data, so the key stays in the corner when top_mult changes
-    kx <- 1.10; kw <- 0.10; ky <- yr[2] + (top_mult - c(0.10, 0.21)) * ysp
+  if (duo && !is.null(key)) {        # inline opaque/transparent key
+    # anchor the rows to the TOP OF THE DATA (yr[2]), i.e. just below the bracket
+    # headroom, so brackets drawn above the ladders never run into the key
+    # key rows/squares sized as fractions of the DISPLAYED y range (D), so the key
+    # keeps the same look whatever top_mult/bot_mult are
+    D <- ysp * (1 + top_mult + bot_mult)
+    kx <- key_x; kw <- 0.10; ky <- yr[2] - c(0.0200, 0.0712) * D
     p <- p +
-      annotate("rect", xmin = kx, xmax = kx + kw, ymin = ky - 0.030 * ysp,
-               ymax = ky + 0.030 * ysp, fill = c95, alpha = c(1, a2)) +
+      annotate("rect", xmin = kx, xmax = kx + kw, ymin = ky - 0.014 * D,
+               ymax = ky + 0.014 * D, fill = c_mid, alpha = c(1, a2)) +
       annotate("text", x = kx + kw + 0.05, y = ky, label = key, hjust = 0,
                size = 2.5, family = FONT, color = "black")
   }
@@ -355,9 +368,9 @@ p1 <- panel_split(viz_perf3, "Assignment Performance", "star",
                   "#228B22", "#66C266", "#BBE5BB",
                   acc = 0.01, show_x = FALSE, ytit_r = 8, mc0 = "#006400",
                   v2 = viz_memo3, key = c("Coding", "Memo"),
-                  # wider range + headroom for the significance brackets; top_mult
-                  # 0.799 puts the panel ceiling at ~11.25 (data hi99 = 10.03, span 1.53)
-                  top_mult = 0.799, bot_mult = 0.35, ybreaks = seq(6, 12, 0.5))
+                  # default head/foot room; the Coding/Memo key sits in the empty
+                  # upper-left area above Default, just below the bracket headroom
+                  key_x = -0.30, ybreaks = seq(6, 12, 0.5))
 p2 <- panel_split(viz_rt3, "log(1+Number of Reply Turns)", 21,
                   "#8B4513", "#A0522D", "#D2B48C",   # brown box family: saddle / sienna / tan
                   acc = 0.01, show_x = FALSE, ytit_r = 12, mc0 = "#654321")
