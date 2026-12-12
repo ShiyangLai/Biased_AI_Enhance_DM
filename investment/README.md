@@ -195,6 +195,7 @@ participant text. They are available from the authors.
 | `bias_side_tables.R` | SI Tables S37a/S37b (console) — echo chamber vs opposition within risk-averse- and risk-seeking-leaning participants, M1–M5 (HC3) |
 | `persuasion_backfire_performance.R` | four-cell persuasion / backfire decomposition (console) |
 | `table_performance_models.R` | SI Table S30 M1–M6 (console) — M1 pre-registered ANCOVA through M5 with AI advice quality, and M6 adding arm × centered advice-quality interactions with their joint Wald *F* test (HC3) |
+| `riskseeking_tost_passthrough.R` | SI §2.7 (console) — risk-seeking arms vs default in Wave 2 and Waves 1–3: 90% CIs and TOST equivalence tests, and one-sided tests of full pass-through of the AI-advice deficit (fixed benchmark, and the participant-level realized-minus-advice difference), with a bootstrap pass-through ratio |
 
 **Counterfactual market regimes**
 
@@ -229,6 +230,7 @@ participant text. They are available from the authors.
 | `active_m2_single_vs_dual.R` | `active_m2_single_vs_dual_*.png` — the five-condition comparison |
 | `persuasion_backfire_dual.R` | six-cell persuasion / backfire / advisor-selection decomposition (console) |
 | `advisor_selection_dual.R` | whether participants move toward the better advisor when the two disagree (console) |
+| `selection_baseline_adjusted_s2.R` | the same conflicting-advice participants, adjusted for how close the initial portfolio was to each recommendation: logistic rate at an equidistant start with no alignment advantage, movement among revisers, near-equidistant starts, and the endpoint-tie sensitivity (console; SI §2.9) |
 
 **Extended Data**
 
@@ -280,6 +282,8 @@ A successful run reproduces, among others:
 - `neutral_arm_confidence_table.R` — averse − neutralized −0.013 and seeking − neutralized −0.020 (M1; BH-adjusted *p* = 0.882)
 - `active_m2_formula_check.R` — max deviation from the shipped values 6e−16 (×√252) vs 1.89 (×252); 15 calendar-day rows per window, 4–6 with SPY return 0
 - `mde_power.R` — MDE *g* 0.29–0.31 per arm and 0.26 pooled; 0.44–0.53 percentage points ANCOVA-adjusted
+- `riskseeking_tost_passthrough.R` — Wave 2 AI-advice deficit −1.123 / −1.584 vs realized −0.411 / −0.383 (somewhat / extremely risk-seeking); full pass-through rejected (one-sided *p* = 0.010 / 0.0004); pass-through ratio 0.366 / 0.242 (pooled 0.288)
+- `selection_baseline_adjusted_s2.R` — adjusted rate 50.5% [46.1, 55.0] overall and 52.4% [44.5, 60.2] in Dual Balanced (raw 45.8% and 44.1%); excluding the 76 endpoint ties, Dual Opposition 44.5% (*p* = 0.084)
 
 Permutation and bootstrap results move in the last reported digit between runs
 where no seed is set. `MCMCglmm` models are stochastic: seeds are set where the

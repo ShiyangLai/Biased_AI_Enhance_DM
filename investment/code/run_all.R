@@ -32,6 +32,7 @@ ORDER <- c(
   "bias_side_tables.R",                  # Tables S37a/b, echo vs opposition within lean
   "persuasion_backfire_performance.R",   # four-cell decomposition, single
   "table_performance_models.R",          # Table S30 M1-M6 (incl. arm x advice quality)
+  "riskseeking_tost_passthrough.R",      # TOST and full pass-through tests, risk-seeking arms (SI §2.7)
 
   # --- counterfactual market regimes ----------------------------------------
   "counterfactual_bull_m2.R",            # bull/neutral/bear re-scoring
@@ -54,6 +55,7 @@ ORDER <- c(
   "active_m2_single_vs_dual.R",          # five-condition performance comparison
   "persuasion_backfire_dual.R",          # six-cell decomposition, dual
   "advisor_selection_dual.R",            # selection under conflicting advice
+  "selection_baseline_adjusted_s2.R",    # ... adjusted for starting position (SI §2.9)
 
   # --- extended data ---------------------------------------------------------
   "neutral_arm_analysis.R",              # the neutralized arm on every outcome
