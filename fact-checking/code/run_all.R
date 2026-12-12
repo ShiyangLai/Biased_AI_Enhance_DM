@@ -33,6 +33,7 @@ ORDER <- c(
   "wave_robustness.R",                    # wave fixed effects, arm x wave interactions
   "raw_sd_hedges_g.R",                    # raw-SD companions to reported Hedges' g
   "mde_power.R",                          # minimum detectable effects (Methods)
+  "headline_sensitivity.R",               # True/False-only and leave-one-headline-out (SI §1.8)
 
   # --- participant-assistant stance relationship -----------------------------
   "third_figure_c1.R",
@@ -41,6 +42,7 @@ ORDER <- c(
   # --- dual assistants -------------------------------------------------------
   "forth_figure_d1.R",                    # performance, single vs dual arms
   "dual_ai_ratings_clm.R",                # Table S23, CLM (primary) + MCMC columns
+  "dual_full_sample_pairs.R",             # all 1,499 dual participants, randomized pair groupings (SI §1.6)
   "export_five_arm_data.R",               # writes ../data/five_arm_single_dual.csv
   "forth_figure_d2.R",                    # perceived improvement (MCMCglmm)
   "forth_figure_d3.R",
@@ -55,6 +57,7 @@ ORDER <- c(
   "neutral_arm_ratings_clm.R",            # Tables S26/S27, CLM + MCMC; biased vs neutralized
   "ai_correctness_by_arm.R",              # accuracy density, five arms
   "dual_selection_quality.R",             # advisor selection under conflict
+  "selection_baseline_adjusted_s1.R",     # ... adjusted for starting position (SI §1.10)
 
   # --- diagnostics (slow: 20 MCMCglmm fits, ~30-40 min) ----------------------
   "mcmc_seed_diagnostic.R"                # seed dependence of the ordinal MCMC columns

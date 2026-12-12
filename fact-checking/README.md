@@ -134,6 +134,7 @@ retained for the figure and documented as a diagnostic. These scripts source
 | `wave_robustness.R` | Every main Study 1 model with and without a wave fixed effect; arm × wave interaction Wald tests; wave-specific M2 estimates and rating means by wave |
 | `raw_sd_hedges_g.R` | Raw-SD companions to the reported (residual-SD) Hedges' *g*, and a raw-scale (1–5) contrast for the two ratings |
 | `mcmc_seed_diagnostic.R` | The original ordinal `MCMCglmm` specification refit under five seeds: coefficients, residual SD, participant-variance effective sample size |
+| `headline_sensitivity.R` | Tables S14 and S18 accuracy on the 15 True/False headlines (the three "Unsure" headlines, NID 1, 5, 18, excluded) and leave one headline out over all 18 (min / max estimate, largest *p*, refits with *p* < .05), SI §1.8 |
 | `mde_power.R` | Minimum detectable effects at 80% power (two-sided α = .05) for each biased arm and pooled magnitude group vs default: Hedges' *g*, accuracy units (raw and covariate-adjusted), the design-based MDE for three headline rows per participant (within-participant ICC), and the two ratings |
 
 The same CLM approach covers the other rating tables. `clm_helpers.R` holds the
@@ -163,6 +164,7 @@ deterministic.
 | `forth_figure_d4.R` | `conversation_length.png` |
 | `dual_ai_decomposition_v2.R` | `dual_ai_decomposition_v2.png` — six-cell persuasion / backfire / advisor-selection decomposition |
 | `export_five_arm_data.R` | Writes `../data/five_arm_single_dual.csv` (3,303 rows), the analysis frame for the five-arm comparison |
+| `dual_full_sample_pairs.R` | All 1,499 dual participants grouped only by the randomized stance pair (Dual Default, opposing-party, same-party, neutralized/mixed), orthogonal to participant party: accuracy, perceived improvement and meaningfulness (CLM), conversation length; within-dual contrasts, pair × party Wald tests, comparisons with Single Default / Single Biased, and partisan participants' same-party pairs split by direction (SI §1.6) |
 
 **Engagement**
 
@@ -189,6 +191,7 @@ The CSV is produced by `export_five_arm_data.R`, which `run_all.R` runs after
 | `extended_neutral_comparison.R` | `extended_neutral_comparison.png`, `_biasgap.png`, `_convlength.png`, `_meaningfulness.png` — the neutralized arm against default and the two partisan arms |
 | `ai_correctness_by_arm.R` | `ai_correctness_density_five_arm.png` — assistant accuracy distribution by arm |
 | `dual_selection_quality.R` | `dual_selection_quality.png` — whether participants follow the more accurate advisor when the two disagree |
+| `selection_baseline_adjusted_s1.R` | The same conflicting-advice trials, adjusted for where the participant started: logistic rate at an equidistant start with no alignment advantage, a movement-based rate, and near-equidistant starts (console; SI §1.10) |
 
 ## Checking your run
 
@@ -205,6 +208,9 @@ A successful run reproduces, among others:
 - `echo_opposition_by_party.R` — 648 rows / 216 participants (Republican) and 645 / 215 (Democrat) in every column; Democrat opposition effect 0.052 (M1) and 0.045 (M2)
 - `dual_ai_ratings_clm.R` — CLM M1: Dual Opposition − Single Default −1.117 [−1.617, −0.616]; Dual Balanced − Dual Opposition +0.747 [0.187, 1.307], BH-3 *p* = 0.013; Dual Balanced − Single Default −0.370, BH-3 *p* = 0.110
 - `neutral_arm_ratings_clm.R` — perceived improvement M2, Democrat − Neutralized −0.036 (*p* = 0.831) and Republican − Neutralized −0.126 (*p* = 0.442)
+- `headline_sensitivity.R` — 15 True/False headlines (2,029 rows / 814 participants): strong vs default +0.052 [0.020, 0.085], adj. *p* = 0.005; leave one headline out 0.027–0.056, *p* < .05 in 17 of 18 refits
+- `dual_full_sample_pairs.R` — pair × party independence χ²(6) = 8.14, *p* = 0.228; accuracy vs Single Default (M1) +0.037 / +0.047 / +0.042 for opposing-party / same-party / neutralized-mixed pairs; partisans, perceived improvement, same-party opposing − congenial −0.991 (adj. *p* < 0.001)
+- `selection_baseline_adjusted_s1.R` — adjusted rate 53.2% [50.2, 56.2] overall and 51.4% [42.5, 60.2] in Dual Balanced (raw 53.5% and 50.4%)
 
 `MCMCglmm` models are stochastic. Seeds are set where the original analysis set
 them, but posterior means on the latent scale still move by roughly 0.07–0.18
