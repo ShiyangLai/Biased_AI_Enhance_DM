@@ -27,6 +27,10 @@
 # are kernel densities over a handful of points and their width is set by the
 # bandwidth rather than by sampling.
 #
+# ALSO PRINTS (SI §3.4, main text): the week-blocked comparison of all four
+# configurations (neutralized included) -- adjusted means, contrasts vs default,
+# the week-adjusted omnibus F(3, 21), a Friedman test and within-week sign tests.
+#
 # Input  : ai_standalone_grades.csv (from the collate/merge step)
 # Output : ai_standalone_performance.png
 #   setwd("education/code"); source("_setup.R"); source("ai_standalone_performance.R")
@@ -46,6 +50,45 @@ d <- read.csv(file.path(IN, "ai_standalone_grades.csv"),
 # anchor the standardised composite onto a 0-10-equivalent axis
 anch <- unlist(d[, c("humanAB", "humanC", "gemini")])
 d$score <- pmin(pmax(mean(anch) + d$composite * sd(anch), 0), 10)
+# ── week-blocked comparison of all four configurations (SI §3.4, main text) ──
+# Every configuration ran once per course week (weeks 2-9; week 1 predates the
+# manipulation and exists only for default), so configurations are compared
+# within week: score ~ configuration + week fixed effects. Contrasts vs default
+# are BH-adjusted over the three configurations. The omnibus F tests
+# configuration ADJUSTED for week (fit on weeks 2-9, a complete block design;
+# a sequential anova() on all 33 rows that enters configuration before week
+# would instead print F = 0.67, p = 0.58).
+# Paper: adjusted means 7.03 (novelty), 6.96 (reliability), 6.67 (neutralized),
+#   6.06 (default); novelty - default +0.98 [-0.53, 2.48], adj. p = 0.34;
+#   reliability +0.90, adj. p = 0.34; neutralized +0.61, p = 0.41;
+#   F(3, 21) = 0.75, p = 0.53; Friedman chi2(3) = 1.56, p = 0.67; novelty above
+#   default in 4 of 8 weeks (sign p = 1.00), reliability 6 of 8 (p = 0.29);
+#   Cronbach's alpha 0.77 (three raters) vs 0.61 (two humans).
+dw <- d
+dw$config <- factor(dw$condition, levels = c("default", "novelty", "reliability", "neutral"))
+m_wk <- lm(score ~ config + factor(week), data = dw)
+em_wk <- emmeans::emmeans(m_wk, ~ config)
+cat("\n=== stand-alone grade: week-blocked adjusted means (all 33 notebooks) ===\n")
+print(em_wk)
+ct_wk <- emmeans::contrast(em_wk, "trt.vs.ctrl", ref = 1, adjust = "none")
+ct_df <- cbind(as.data.frame(ct_wk), confint(ct_wk)[, c("lower.CL", "upper.CL")])
+ct_df$p_fdr <- p.adjust(ct_df$p.value, "fdr")
+cat("--- contrasts vs default (unadjusted 95% CI; BH over the three configurations) ---\n")
+print(ct_df, row.names = FALSE, digits = 3)
+blk <- dw[dw$week >= 2, ]
+cat("--- omnibus: configuration adjusted for week (weeks 2-9) ---\n")
+print(anova(lm(score ~ factor(week) + config, data = blk))["config", ])
+wide <- reshape(blk[, c("week", "config", "score")], idvar = "week", timevar = "config", direction = "wide")
+print(friedman.test(as.matrix(wide[, -1])))
+for (a in c("novelty", "reliability", "neutral")) {
+  dlt <- wide[[paste0("score.", a)]] - wide[["score.default"]]
+  cat(sprintf("%-11s above default in %d of %d weeks; sign test p = %.2f\n", a, sum(dlt > 0), length(dlt),
+              binom.test(sum(dlt > 0), sum(dlt != 0))$p.value))
+}
+alpha_k <- function(z) { k <- ncol(z); k / (k - 1) * (1 - sum(apply(z, 2, var)) / var(rowSums(z))) }
+cat(sprintf("Cronbach's alpha: three raters %.2f; two human graders %.2f\n",
+            alpha_k(d[, c("z_humanAB", "z_humanC", "z_gemini")]), alpha_k(d[, c("z_humanAB", "z_humanC")])))
+
 # the anchor above is computed on every rater and row, so excluding the
 # neutralized arm below shifts no other arm's score
 d <- d[!is.na(d$cell), ]

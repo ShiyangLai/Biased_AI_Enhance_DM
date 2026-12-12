@@ -188,7 +188,7 @@ identify graders. They are available from the authors.
 
 | Script | Output |
 |---|---|
-| `ai_standalone_performance.R` | `ai_standalone_performance.png` — Extended Data Fig. 6c: the assistants' own assignment grades by configuration |
+| `ai_standalone_performance.R` | `ai_standalone_performance.png` — Extended Data Fig. 6c: the assistants' own assignment grades by configuration; prints the week-blocked comparison of all four configurations (adjusted means, contrasts vs default, *F*(3, 21), Friedman and sign tests; SI §3.4) |
 
 **Extended Data: the neutralized arm**
 
@@ -260,7 +260,9 @@ A successful run reproduces, among others:
 - `delegation_by_arm.R` — verification-prompt share 0.444 (novelty) vs 0.250
   (reliability), exact permutation *p* = 0.055
 - `ai_standalone_performance.R` — stand-alone grades 6.95 (novelty),
-  6.06 (default), 6.87 (reliability)
+  6.06 (default), 6.87 (reliability); week-blocked novelty − default +0.98
+  [−0.53, 2.48], adj. *p* = 0.34 (adjusted means 7.03 vs 6.06); configuration
+  *F*(3, 21) = 0.75, *p* = 0.53
 - `final_project_outcomes.R` — innovativeness by assigned exposure, +0.268
   (novelty), +0.437 (reliability), −0.191 (neutralized)
 
