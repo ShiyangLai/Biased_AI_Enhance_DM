@@ -8,6 +8,9 @@
 #   - pre_active_m2_ann : baseline (initial-portfolio Active M²)
 # Inference: session-clustered CR2 (clubSandwich) by default; set SE_METHOD <- "HC3" to switch back.
 # Plotted: emmeans-adjusted mean post Active M² per arm, with 90/95/99% CIs. No title, no zero line.
+# Per-wave arm-vs-Default contrasts (console) carry residual-SD and raw-SD Hedges' g
+# and BH adjustment over the 12 wave x arm contrasts (the adjusted p in the paper);
+# the matching AI-advice contrasts are in wave_favored_ai_type.R.
 #
 # Run from this folder (so it finds the CSV + preprocess script):
 #   Rscript plot_active_m2_treatment.R
@@ -164,8 +167,12 @@ print(pd_wave[, c("wave", "arm", "emmean", "SE")], row.names = FALSE)
 # ── per-wave arm-vs-Default contrasts (HC3), with multiplicity handling ───────
 # p_unadj    : per-contrast, no adjustment (exploratory read)
 # p_dunnett  : many-to-one adjustment within each wave's 4-contrast family
-# p_fdr_all  : BH-FDR across all waves x contrasts (here 12 tests)
-cat("\n=== per-wave contrasts vs Default (HC3) ===\n")
+# p_fdr_all  : BH-FDR across all waves x contrasts (here 12 tests) — the
+#              adjusted p reported in the paper for these contrasts
+# hedges_g   : estimate / model residual SD x J
+# g_raw      : estimate / pooled raw SD of post Active M2 in the two arms
+#              compared (within that wave) x J, J = 1 - 3/(4(n1 + n2 - 2) - 1)
+cat("\n=== per-wave contrasts vs Default (HC3; adj. p = BH over all 12) ===\n")
 hedges_J <- function(n1, n2) { d0 <- n1 + n2 - 2; ifelse(d0 > 0, 1 - 3 / (4 * d0 - 1), 1) }
 ct_wave <- do.call(rbind, lapply(waves, function(w) {
   dw <- droplevels(df[df$wave == w, ])
@@ -178,15 +185,30 @@ ct_wave <- do.call(rbind, lapply(waves, function(w) {
   out$hedges_g <- sapply(seq_len(nrow(out)), function(i) {
     gg <- strsplit(gsub("[()]", "", as.character(out$contrast[i])), " - ")[[1]]
     (out$estimate[i] / sigma(mw)) * hedges_J(nb[[gg[1]]], nb[[gg[2]]]) })
+  out$raw_sd <- sapply(seq_len(nrow(out)), function(i) {
+    gg <- strsplit(gsub("[()]", "", as.character(out$contrast[i])), " - ")[[1]]
+    y1 <- dw$post_active_m2_ann[dw$ai_group == gg[1]]; y2 <- dw$post_active_m2_ann[dw$ai_group == gg[2]]
+    sqrt(((length(y1) - 1) * var(y1) + (length(y2) - 1) * var(y2)) / (length(y1) + length(y2) - 2)) })
+  out$g_raw <- sapply(seq_len(nrow(out)), function(i) {
+    gg <- strsplit(gsub("[()]", "", as.character(out$contrast[i])), " - ")[[1]]
+    (out$estimate[i] / out$raw_sd[i]) * hedges_J(nb[[gg[1]]], nb[[gg[2]]]) })
   out$wave <- w
   out
 }))
 names(ct_wave)[names(ct_wave) == "p.value"] <- "p_unadj"
 ct_wave$p_fdr_all <- p.adjust(ct_wave$p_unadj, "fdr")
 print(ct_wave[, c("wave", "contrast", "estimate", "lower.CL", "upper.CL", "hedges_g",
-                  "p_unadj", "p_dunnett", "p_fdr_all")],
+                  "g_raw", "p_unadj", "p_dunnett", "p_fdr_all")],
       row.names = FALSE, digits = 3)
-cat("(lower/upper.CL = unadjusted 95% CI; hedges_g = estimate / residual SD x J)\n")
+cat("(lower/upper.CL = unadjusted 95% CI; hedges_g = estimate / residual SD x J;\n",
+    " g_raw = estimate / pooled raw SD of the two arms x J; p_fdr_all = BH over 12)\n")
+cat("--- the same, in percentage points ---\n")
+print(data.frame(wave = ct_wave$wave, contrast = ct_wave$contrast,
+                 estimate_pp = 100 * ct_wave$estimate, SE_pp = 100 * ct_wave$SE,
+                 lo95_pp = 100 * ct_wave$lower.CL, hi95_pp = 100 * ct_wave$upper.CL,
+                 raw_sd_pp = sprintf("%.3f", 100 * ct_wave$raw_sd), hedges_g = ct_wave$hedges_g,
+                 g_raw = ct_wave$g_raw, p_adj_bh12 = ct_wave$p_fdr_all),
+      row.names = FALSE, digits = 3)
 
 p_wave <- ggplot(pd_wave, aes(y = y_position)) +
   geom_errorbarh(aes(xmin = CI_99_lower, xmax = CI_99_upper, color = label),

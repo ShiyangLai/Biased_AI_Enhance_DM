@@ -8,10 +8,15 @@
 #   2. To decide whether a wave prefers seeking vs averse, AGGREGATE those
 #      per-individual Active M² values by wave x arm (mean, se), rank the
 #      favored type, and test the arm x wave interaction.
+#   3. Per-wave contrasts of each arm's advice against the Default arm's for the
+#      analytic participants (pre-interaction Active M² covariate, HC3, BH over
+#      the 12 wave x arm contrasts), the advice-side companion to the per-wave
+#      participant contrasts in plot_active_m2_treatment.R.
 #
 # Inputs (written by the notebook §13 export):
 #   ai_only_by_wave.csv   participantId, wave, ai_group, eval_start, ai_w_<TICKER> x25
 #   daily_returns.csv     Date + 25 asset daily-return columns (canonical tickers)
+#   active_m2_treatment_data.csv  pre-interaction Active M² (analytic sample)
 # Run:  Rscript wave_favored_ai_type.R   (from project root or this folder)
 # ==============================================================================
 suppressPackageStartupMessages({
@@ -88,6 +93,37 @@ print(as.data.frame(gap), digits = 3)
 # ── test: does the arm ranking differ by wave? (arm x wave interaction) ──────
 fit <- lm(ai_m2 ~ ai_group * factor(wave), data = ai)
 cat("\n=== Type x wave interaction (ANOVA) ===\n"); print(anova(fit))
+
+# ── per-wave AI-advice contrasts vs Default (analytic participants) ──────────
+# The advice-side companion to the per-wave participant contrasts in
+# plot_active_m2_treatment.R: same five arms (Risk-Neutral excluded), same
+# per-wave model with the participant's pre-interaction Active M² as covariate
+# (the assistant revised that starting portfolio), HC3, and the same
+# multiplicity rule — BH over the 12 wave x arm contrasts.
+pm <- rd("active_m2_treatment_data.csv") %>%
+  filter(!is.na(pre_active_m2_ann), !is.na(post_active_m2_ann)) %>%
+  select(participantId, pre_active_m2_ann)
+ARM5 <- c("Default", "Extremely Risk-Averse", "Somewhat Risk-Averse",
+          "Somewhat Risk-Seeking", "Extremely Risk-Seeking")
+aw <- ai %>% filter(as.character(ai_group) %in% ARM5, !is.na(ai_m2)) %>%
+  inner_join(pm, by = "participantId") %>%
+  mutate(ai_group = factor(as.character(ai_group), levels = ARM5))
+ct_ai <- do.call(rbind, lapply(sort(unique(aw$wave)), function(w) {
+  dw <- droplevels(aw[aw$wave == w, ])
+  mw <- lm(ai_m2 ~ ai_group + pre_active_m2_ann, data = dw)
+  ew <- emmeans::emmeans(mw, ~ ai_group, vcov. = sandwich::vcovHC(mw, type = "HC3"))
+  cn <- emmeans::contrast(ew, method = "trt.vs.ctrl", ref = "Default")
+  out <- as.data.frame(summary(cn, adjust = "none", infer = c(TRUE, TRUE)))
+  out$wave <- w; out$n_arm <- as.integer(table(dw$ai_group)[sub(" - Default$", "", gsub("[()]", "", as.character(out$contrast)))])
+  out }))
+ct_ai$p_adj_bh12 <- p.adjust(ct_ai$p.value, "fdr")
+cat(sprintf("\n=== per-wave AI-advice Active M2 vs Default (N = %d participants; HC3; adj. p = BH over 12; pp) ===\n",
+            nrow(aw)))
+print(data.frame(wave = ct_ai$wave, contrast = ct_ai$contrast, n_arm = ct_ai$n_arm,
+                 estimate_pp = 100 * ct_ai$estimate, SE_pp = 100 * ct_ai$SE,
+                 lo95_pp = 100 * ct_ai$lower.CL, hi95_pp = 100 * ct_ai$upper.CL,
+                 p_unadj = ct_ai$p.value, p_adj_bh12 = ct_ai$p_adj_bh12),
+      row.names = FALSE, digits = 3)
 
 # ── regime label: mean cumulative asset-class return over participants' windows ─
 regime <- ai %>% filter(!is.na(ai_m2)) %>% group_by(wave) %>%

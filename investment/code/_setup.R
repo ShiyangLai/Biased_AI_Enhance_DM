@@ -14,7 +14,7 @@ REQUIRED <- c(
   # core
   "dplyr", "tidyr", "stringr", "ggplot2", "scales",
   # models
-  "emmeans", "MCMCglmm", "nnet", "quantreg", "MASS",
+  "emmeans", "MCMCglmm", "ordinal", "nnet", "quantreg", "MASS",
   "sandwich", "lmtest", "clubSandwich", "estimatr",
   # effect sizes / fit
   "performance", "effectsize", "broom",

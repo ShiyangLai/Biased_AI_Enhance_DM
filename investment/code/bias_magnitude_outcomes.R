@@ -26,6 +26,11 @@
 # registered engagement spec2 (grp + wave + pre_active_m2_ann) without the
 # additional covariate set.
 #
+# Block 3c (Default vs pooled Averse / pooled Seeking confidence) also prints the
+# direction-symmetry tests reported with Tables S36a/b: the posterior
+# Seeking - Averse contrast, the clm Seeking - Averse Wald test, and the OLS
+# ANCOVA (S36a/b M1 spec) pooled contrasts plus a joint-model difference test.
+#
 # Marginal means per bias level + FDR pairwise with Hedges' g; stacked 3-panel
 # figure in the b1 style (line + nested 90/95/99 CI boxes over bias magnitude).
 #
@@ -294,7 +299,40 @@ if (requireNamespace("ordinal", quietly = TRUE)) {
   ct3 <- summary(cl3)$coefficients
   cat("--- clm cross-check (Dir3 rows; Wald p) ---\n")
   print(round(ct3[grep("^Dir3", rownames(ct3)), , drop = FALSE], 4))
+  # direction symmetry: Seeking - Averse on the same clm (model-based and
+  # robust HC0 sandwich SEs)
+  wv <- c(Dir3Averse = -1, Dir3Seeking = 1)
+  est3 <- sum(coef(cl3)[names(wv)] * wv)
+  for (vn in c("model-based", "robust HC0")) {
+    V3  <- if (vn == "model-based") vcov(cl3) else sandwich::sandwich(cl3)
+    se3 <- sqrt(drop(t(wv) %*% V3[names(wv), names(wv)] %*% wv))
+    cat(sprintf("clm Seeking - Averse (%s SE): %.4f (SE %.4f), z = %.3f, p = %.4f\n",
+                vn, est3, se3, est3 / se3, 2 * pnorm(-abs(est3 / se3))))
+  }
 }
+# ── 3c direction symmetry, OLS ANCOVA (Tables S36a/b M1 spec: post_conf ~
+#    arm + pre_conf + pre Active M2 + wave, HC3). (a) Moderate + strong pooled
+#    within each direction's own sample (Default + that direction, the S36a/b
+#    samples); (b) the joint five-arm model, which also gives the direct
+#    Seeking - Averse test. The posterior Seeking - Averse row is printed by 3c
+#    above and the clm version just above. ─────────────────────────────────────
+d3o <- d %>% filter(!is.na(post_conf), !is.na(pre_conf), !is.na(pre_active_m2_ann))
+cat("\n--- 3c OLS ANCOVA: pooled direction vs Default (HC3) ---\n")
+for (dn in c("Averse", "Seeking")) {
+  ddo <- d3o %>% filter(Dir3 %in% c("Default", dn)) %>% mutate(biased = as.integer(Dir3 != "Default"))
+  mo  <- lm(post_conf ~ biased + pre_conf + pre_active_m2_ann + wave, data = ddo)
+  co  <- coeftest(mo, vcov = vcovHC(mo, type = "HC3"))["biased", ]
+  cio <- co[1] + c(-1, 1) * qt(.975, df.residual(mo)) * co[2]
+  cat(sprintf("%-7s (Table S36%s sample, N = %d): %.3f [%.3f, %.3f], p = %.4f\n",
+              dn, ifelse(dn == "Averse", "a", "b"), nobs(mo), co[1], cio[1], cio[2], co[4]))
+}
+mo3 <- lm(post_conf ~ Dir3 + pre_conf + pre_active_m2_ann + wave, data = d3o)
+eo3 <- emmeans(mo3, ~ Dir3, vcov. = vcovHC(mo3, type = "HC3"))
+cat(sprintf("joint five-arm model (N = %d):\n", nobs(mo3)))
+print(summary(contrast(eo3, list("Averse - Default"  = c(-1, 1, 0),
+                                 "Seeking - Default" = c(-1, 0, 1),
+                                 "Seeking - Averse"  = c(0, -1, 1))), infer = TRUE),
+      digits = 3)
 # ── 3c WITH imbalanced-covariate controls: the omnibus imbalance check re-run
 #    on the Dir3 grouping (the randomization cells relevant to THIS contrast);
 #    flagged covariates enter both the MCMC ANCOVA and the clm cross-check ────

@@ -10,6 +10,8 @@
 # Part 1 — 5 experimental conditions (single/dual assembly identical to
 #          active_m2_single_vs_dual.R): outcome ~ ExperimentType + wave (+pre_conf
 #          for the ANCOVA), HC3; emmeans + FDR over the 10 pairwise contrasts.
+#          Also Table S39 M1 (post confidence ANCOVA + pre Active M2): the four
+#          contrasts vs Single AI Default, BH over those four, OLS and clm.
 # Part 2 — single-AI ONLY, 5 bias arms (risk gradient, Neutral excluded):
 #          outcome ~ ai_group + wave (+pre_conf), HC3; emmeans + FDR pairwise.
 # Figures: perceived-improvement bars (5 conditions, content-type fill) and
@@ -74,6 +76,35 @@ emp <- run5("perceived_improve ~ ExperimentType + wave", "perceived improvement"
 run5("conf_change ~ ExperimentType + wave",              "confidence CHANGE (post - pre)")
 run5("post_conf ~ ExperimentType + wave + pre_conf",     "post confidence (ANCOVA, pre-registered)")
 run5("perf_exp ~ ExperimentType + wave",                 "performance expectation (post-only)")
+
+# ── Table S39 M1: post confidence ANCOVA with the pre-interaction Active M2
+#    baseline (post_conf ~ condition + pre_conf + pre M2 + wave, HC3); the four
+#    contrasts against Single AI Default, BH-adjusted over those four. A
+#    cumulative-link (logit) version of the same specification with robust HC0
+#    sandwich SEs is printed alongside. ───────────────────────────────────────
+pre_m2 <- bind_rows(single %>% transmute(participantId, experiment = "single", pre_active_m2_ann),
+                    dual   %>% transmute(participantId, experiment = "dual",   pre_active_m2_ann))
+d39 <- df %>% left_join(pre_m2, by = c("participantId", "experiment")) %>%
+  filter(!is.na(post_conf), !is.na(pre_conf), !is.na(pre_active_m2_ann))
+m39 <- lm(post_conf ~ ExperimentType + pre_conf + pre_active_m2_ann + wave, data = d39)
+c39 <- as.data.frame(summary(contrast(emmeans(m39, ~ ExperimentType, vcov. = vcovHC(m39, type = "HC3")),
+                                      "trt.vs.ctrl", ref = "Single AI Default"),
+                             adjust = "none", infer = TRUE))
+c39$p_bh4 <- p.adjust(c39$p.value, "fdr")
+cat(sprintf("\n=== Table S39 M1: post confidence ANCOVA + pre Active M2 (OLS, HC3; N = %d) ===\n", nobs(m39)))
+print(c39[, c("contrast", "estimate", "SE", "lower.CL", "upper.CL", "p.value", "p_bh4")],
+      row.names = FALSE, digits = 3)
+if (requireNamespace("ordinal", quietly = TRUE)) {
+  cl39 <- ordinal::clm(factor(post_conf, ordered = TRUE) ~ ExperimentType + pre_conf +
+                         pre_active_m2_ann + wave, data = d39)
+  tn  <- paste0("ExperimentType", LEVELS[-1])
+  b39 <- coef(cl39)[tn]; s39 <- sqrt(diag(sandwich::sandwich(cl39))[tn])
+  p39 <- 2 * pnorm(-abs(b39 / s39))
+  cat("--- same specification, clm (logit), robust HC0 SEs; BH over the 4 contrasts ---\n")
+  print(data.frame(contrast = paste(LEVELS[-1], "- Single AI Default"), estimate = b39, SE = s39,
+                   lower = b39 - 1.96 * s39, upper = b39 + 1.96 * s39, p.value = p39,
+                   p_bh4 = p.adjust(p39, "fdr"), row.names = NULL), row.names = FALSE, digits = 3)
+}
 
 # ── shared theme ──────────────────────────────────────────────────────────────
 base_theme <- theme_classic() +

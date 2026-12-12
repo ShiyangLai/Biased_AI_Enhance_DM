@@ -14,6 +14,7 @@ ORDER <- c(
   # --- sample description and randomisation checks --------------------------
   "descriptives_table_investment.R",     # Table S1, continuous/binary measures
   "balance_check_investment.R",          # covariate balance, biased vs default
+  "persona_calibration_table.R",         # Table S10, persona positions on R_i
 
   # --- single assistant: performance ----------------------------------------
   "plot_active_m2_treatment.R",          # Active M2 ladder, pooled and by wave
@@ -27,6 +28,7 @@ ORDER <- c(
   "bias_side_performance.R",             # echo chamber vs opposition
   "bias_side_grs.R",                     # ... on ex-ante efficiency
   "persuasion_backfire_performance.R",   # four-cell decomposition, single
+  "table_performance_models.R",          # Table S30 M1-M6 (incl. arm x advice quality)
 
   # --- counterfactual market regimes ----------------------------------------
   "counterfactual_bull_m2.R",            # bull/neutral/bear re-scoring
@@ -42,6 +44,7 @@ ORDER <- c(
   "engagement_coef_heatmap_investment.R",# 5 conditions x 5 engagement dimensions
   "reply_turns_single_vs_dual.R",        # follow-up participation
   "perception_outcomes.R",               # confidence and perceived improvement
+  "perception_items_single.R",           # trust / reliance / recommendation items
   "perceived_ai_role.R",                 # tool vs influencing agent
 
   # --- dual assistants -------------------------------------------------------
