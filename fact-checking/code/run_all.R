@@ -28,6 +28,11 @@ ORDER <- c(
   # --- willingness to recommend ---------------------------------------------
   "discussion_1.R",
 
+  # --- primary ordinal estimates and robustness (Tables S19-S20, SI §1.6) ----
+  "ordinal_clm_primary.R",                # CLM + clustered SE (primary), 1-row-per-participant check
+  "wave_robustness.R",                    # wave fixed effects, arm x wave interactions
+  "raw_sd_hedges_g.R",                    # raw-SD companions to reported Hedges' g
+
   # --- participant-assistant stance relationship -----------------------------
   "third_figure_c1.R",
 
@@ -45,7 +50,10 @@ ORDER <- c(
   # --- extended data ---------------------------------------------------------
   "extended_neutral_comparison.R",        # neutralized arm vs the other three
   "ai_correctness_by_arm.R",              # accuracy density, five arms
-  "dual_selection_quality.R"              # advisor selection under conflict
+  "dual_selection_quality.R",             # advisor selection under conflict
+
+  # --- diagnostics (slow: 20 MCMCglmm fits, ~30-40 min) ----------------------
+  "mcmc_seed_diagnostic.R"                # seed dependence of the ordinal MCMC columns
 )
 
 for (f in ORDER) {

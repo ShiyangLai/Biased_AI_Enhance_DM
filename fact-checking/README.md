@@ -21,7 +21,7 @@ separately in the Extended Data scripts.
 
 ```
 fact-checking/
-├── data/          de-identified participant-level data (2 files)
+├── data/          de-identified participant-level data + wave lookup
 ├── code/          analysis scripts, run via code/run_all.R
 ├── figures/       output directory (created/populated at run time)
 └── README.md
@@ -34,8 +34,9 @@ setwd("fact-checking/code")   # scripts use paths relative to this directory
 source("run_all.R")           # installs missing packages, then runs everything
 ```
 
-`run_all.R` takes roughly 20–40 minutes; the ordinal models
-(`MCMCglmm`, 25,000 iterations) account for most of that. Figures land in
+`run_all.R` takes roughly 1–1.5 hours; the ordinal `MCMCglmm` models
+(25,000 iterations) account for most of that, including the 20 fits of the
+seed diagnostic `mcmc_seed_diagnostic.R`, which runs last and can be skipped. Figures land in
 `../figures/`; regression tables print to the console.
 
 To run a single analysis, source the pipeline first — the scripts share one
@@ -65,6 +66,7 @@ device to `ragg`, without which several scripts abort under `Rscript` with
 | `data/encrypted_ai1.csv` | 2,979 | one row per participant × headline, single-assistant study |
 | `data/encrypted_ai2.csv` | 4,497 | one row per participant × headline, dual-assistant study |
 | `data/five_arm_single_dual.csv` | 3,303 | derived; single/dual five-arm comparison frame, written by `export_five_arm_data.R` |
+| `data/wave_lookup_anon.csv` | 993 | one row per single-assistant participant: anonymized `UID` → recruitment `Wave` (1 = 15–26 Feb 2025, 497 participants; 2 = 27–29 May 2025, 496). Built from the two survey exports; no platform identifiers |
 
 Participant identifiers are replaced with sequential integers; no free-text
 responses, IP addresses, or platform identifiers are included. Key columns:
@@ -117,6 +119,22 @@ latter carry platform identifiers. Both are available from the authors.
 
 `discussion_1.R` — ordinal model of whether participants would recommend the assistant, by bias magnitude.
 
+**Primary ordinal estimates and robustness** (Tables S19–S20, SI §1.6, Methods)
+
+Perceived improvement and willingness to recommend are asked once per
+participant, so each rating repeats across that participant's three headline
+rows. The primary estimates are therefore deterministic cumulative-link models
+with participant-clustered standard errors; the ordinal `MCMCglmm` fits are
+retained for the figure and documented as a diagnostic. These scripts source
+`study1_frame.R`, which builds the shared analysis frames.
+
+| Script | Output |
+|---|---|
+| `ordinal_clm_primary.R` | CLM (logit) M1/M2 with participant-clustered HC0 SE; strong/moderate vs default and strong vs moderate in log-odds, BH-FDR over the three pairwise contrasts, OR and Hedges' *g* (Δ / (π/√3)); the one-row-per-participant cross-check |
+| `wave_robustness.R` | Every main Study 1 model with and without a wave fixed effect; arm × wave interaction Wald tests; wave-specific M2 estimates and rating means by wave |
+| `raw_sd_hedges_g.R` | Raw-SD companions to the reported (residual-SD) Hedges' *g*, and a raw-scale (1–5) contrast for the two ratings |
+| `mcmc_seed_diagnostic.R` | The original ordinal `MCMCglmm` specification refit under five seeds: coefficients, residual SD, participant-variance effective sample size |
+
 **Participant–assistant stance relationship** (echo chamber vs. opposition)
 
 `third_figure_c1.R` → `relative_bias_misinfo.png`. Models performance as `BiasSide * UStanceLabel_S`, giving the four echo-chamber/opposition cells crossed with the participant's own party.
@@ -165,7 +183,14 @@ A successful run reproduces, among others:
 - `preprcessing.R` — 2,979 single-assistant rows / 993 participants; 4,497 dual rows / 1,499 participants
 - `second_figure_b1.R` — assistant accuracy by bias magnitude: 0.633 (default), 0.684 (moderate), 0.674 (strong)
 - `forth_figure_d4.R` — conversation length, Republican-leaning vs default: 8.756 words, 95% CI [5.159, 12.353]
+- `ordinal_clm_primary.R` — strong vs default (M2): perceived improvement −0.466 log-odds [−0.831, −0.101], adj. *p* = 0.037, *g* = −0.257; willingness −0.521 [−0.874, −0.167], adj. *p* = 0.012, *g* = −0.287; one row per participant (*N* = 811): −0.449 (adj. *p* = 0.050) and −0.493 (adj. *p* = 0.021)
+- `wave_robustness.R` — 410 / 404 analytic participants (Feb / May); with wave FE, accuracy strong vs default 0.045, adj. *p* = 0.003; arm × wave: perceived improvement χ²(2) = 7.45, *p* = 0.024, willingness χ²(2) = 9.57, *p* = 0.008 (M2); conversation length χ²(2) = 1.52, *p* = 0.467 and five-arm accuracy χ²(4) = 6.65, *p* = 0.156 (M1)
+- `raw_sd_hedges_g.R` — accuracy, strong vs default: residual-SD *g* 0.183, raw-SD *g* 0.132
+- `mcmc_seed_diagnostic.R` — residual SD 0.005–0.047 across the 20 fits; participant-variance ESS 1.3–107 of 2,000 draws (perceived improvement, M2)
 
 `MCMCglmm` models are stochastic. Seeds are set where the original analysis set
 them, but posterior means on the latent scale still move by roughly 0.07–0.18
 between runs; the ordinal coefficients will not reproduce to three decimals.
+For the two Study 1 ratings this is why the paper's primary estimates are the
+deterministic CLMs in `ordinal_clm_primary.R`; `mcmc_seed_diagnostic.R` sets
+each seed explicitly and reproduces exactly on a given R / `MCMCglmm` build.
