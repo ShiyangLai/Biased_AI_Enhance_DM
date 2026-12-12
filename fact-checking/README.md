@@ -134,10 +134,24 @@ retained for the figure and documented as a diagnostic. These scripts source
 | `wave_robustness.R` | Every main Study 1 model with and without a wave fixed effect; arm × wave interaction Wald tests; wave-specific M2 estimates and rating means by wave |
 | `raw_sd_hedges_g.R` | Raw-SD companions to the reported (residual-SD) Hedges' *g*, and a raw-scale (1–5) contrast for the two ratings |
 | `mcmc_seed_diagnostic.R` | The original ordinal `MCMCglmm` specification refit under five seeds: coefficients, residual SD, participant-variance effective sample size |
+| `mde_power.R` | Minimum detectable effects at 80% power (two-sided α = .05) for each biased arm and pooled magnitude group vs default: Hedges' *g*, accuracy units (raw and covariate-adjusted), the design-based MDE for three headline rows per participant (within-participant ICC), and the two ratings |
+
+The same CLM approach covers the other rating tables. `clm_helpers.R` holds the
+shared fitting and contrast functions. Each of these tables also prints its ordinal
+`MCMCglmm` columns (seed 123). Those columns move with the seed for the reason
+given above and will not match the SI to three decimals; the CLM columns are
+deterministic.
+
+| Script | Output |
+|---|---|
+| `dual_ai_ratings_clm.R` | Table S23 — perceived improvement across the five single/dual conditions: CLM M1/M2 (clustered SE) and MCMC M1/M2; Dual Opposition vs Single Default, Dual Balanced vs Dual Opposition and Dual Balanced vs Single Default with BH over those three and over all 10 pairwise contrasts; one-row-per-participant cross-check |
+| `neutral_arm_ratings_clm.R` | Tables S26 (perceived improvement) and S27 (interaction meaningfulness) with the explicitly neutralized arm: CLM M1/M2 and MCMC M1/M2; Democrat- and Republican-leaning vs Neutralized (BH over 2), with magnitude and pooled groupings; the same contrasts for willingness to recommend (supplementary) |
 
 **Participant–assistant stance relationship** (echo chamber vs. opposition)
 
 `third_figure_c1.R` → `relative_bias_misinfo.png`. Models performance as `BiasSide * UStanceLabel_S`, giving the four echo-chamber/opposition cells crossed with the participant's own party.
+
+`echo_opposition_by_party.R` → Tables S21a (Republican participants) and S21b (Democrat participants): echo chamber vs opposition within party, OLS with clustered SE and mixed effects, M1/M2.
 
 **Dual assistants**
 
@@ -187,6 +201,10 @@ A successful run reproduces, among others:
 - `wave_robustness.R` — 410 / 404 analytic participants (Feb / May); with wave FE, accuracy strong vs default 0.045, adj. *p* = 0.003; arm × wave: perceived improvement χ²(2) = 7.45, *p* = 0.024, willingness χ²(2) = 9.57, *p* = 0.008 (M2); conversation length χ²(2) = 1.52, *p* = 0.467 and five-arm accuracy χ²(4) = 6.65, *p* = 0.156 (M1)
 - `raw_sd_hedges_g.R` — accuracy, strong vs default: residual-SD *g* 0.183, raw-SD *g* 0.132
 - `mcmc_seed_diagnostic.R` — residual SD 0.005–0.047 across the 20 fits; participant-variance ESS 1.3–107 of 2,000 draws (perceived improvement, M2)
+- `mde_power.R` — accuracy, strong vs default: MDE *g* = 0.28 (participant level; 0.31–0.32 per single arm), design-based *g* = 0.16 with ICC 0.003, i.e. 0.040 accuracy points covariate-adjusted
+- `echo_opposition_by_party.R` — 648 rows / 216 participants (Republican) and 645 / 215 (Democrat) in every column; Democrat opposition effect 0.052 (M1) and 0.045 (M2)
+- `dual_ai_ratings_clm.R` — CLM M1: Dual Opposition − Single Default −1.117 [−1.617, −0.616]; Dual Balanced − Dual Opposition +0.747 [0.187, 1.307], BH-3 *p* = 0.013; Dual Balanced − Single Default −0.370, BH-3 *p* = 0.110
+- `neutral_arm_ratings_clm.R` — perceived improvement M2, Democrat − Neutralized −0.036 (*p* = 0.831) and Republican − Neutralized −0.126 (*p* = 0.442)
 
 `MCMCglmm` models are stochastic. Seeds are set where the original analysis set
 them, but posterior means on the latent scale still move by roughly 0.07–0.18

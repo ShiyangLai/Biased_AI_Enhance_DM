@@ -32,12 +32,15 @@ ORDER <- c(
   "ordinal_clm_primary.R",                # CLM + clustered SE (primary), 1-row-per-participant check
   "wave_robustness.R",                    # wave fixed effects, arm x wave interactions
   "raw_sd_hedges_g.R",                    # raw-SD companions to reported Hedges' g
+  "mde_power.R",                          # minimum detectable effects (Methods)
 
   # --- participant-assistant stance relationship -----------------------------
   "third_figure_c1.R",
+  "echo_opposition_by_party.R",           # Tables S21a/b, echo vs opposition within party
 
   # --- dual assistants -------------------------------------------------------
   "forth_figure_d1.R",                    # performance, single vs dual arms
+  "dual_ai_ratings_clm.R",                # Table S23, CLM (primary) + MCMC columns
   "export_five_arm_data.R",               # writes ../data/five_arm_single_dual.csv
   "forth_figure_d2.R",                    # perceived improvement (MCMCglmm)
   "forth_figure_d3.R",
@@ -49,6 +52,7 @@ ORDER <- c(
 
   # --- extended data ---------------------------------------------------------
   "extended_neutral_comparison.R",        # neutralized arm vs the other three
+  "neutral_arm_ratings_clm.R",            # Tables S26/S27, CLM + MCMC; biased vs neutralized
   "ai_correctness_by_arm.R",              # accuracy density, five arms
   "dual_selection_quality.R",             # advisor selection under conflict
 
