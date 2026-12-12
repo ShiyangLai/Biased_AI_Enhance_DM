@@ -4,8 +4,8 @@ type: software
 title: >-
   Replication materials for "Biased AI can improve performance and
   preserve diversity but reduces perceived helpfulness"
-version: 1.2.1
-date-released: "2026-12-11"
+version: 1.2.2
+date-released: "2026-12-12"
 license: MIT
 repository-code: "https://github.com/ShiyangLai/Biased_AI_Enhance_DM"
 abstract: >-
