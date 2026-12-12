@@ -30,6 +30,7 @@ ORDER <- c(
 
   # --- stand-alone assistant runs -------------------------------------------
   "ai_standalone_performance.R",         # Extended Data Fig. 6c
+  "mde_power.R",                         # minimum detectable g (main text)
 
   # --- extended data: the neutralized arm -----------------------------------
   "neutral_arm_performance.R",           # Extended Data Fig. 4i

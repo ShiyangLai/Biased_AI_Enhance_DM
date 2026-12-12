@@ -189,6 +189,7 @@ identify graders. They are available from the authors.
 | Script | Output |
 |---|---|
 | `ai_standalone_performance.R` | `ai_standalone_performance.png` — Extended Data Fig. 6c: the assistants' own assignment grades by configuration; prints the week-blocked comparison of all four configurations (adjusted means, contrasts vs default, *F*(3, 21), Friedman and sign tests; SI §3.4) |
+| `mde_power.R` | the minimum detectable effect quoted in the main text (console): two-sample *t*, 80% power, two-sided α = .05, biased vs default student-weeks of the 312-week primary sample |
 
 **Extended Data: the neutralized arm**
 
@@ -263,6 +264,7 @@ A successful run reproduces, among others:
   6.06 (default), 6.87 (reliability); week-blocked novelty − default +0.98
   [−0.53, 2.48], adj. *p* = 0.34 (adjusted means 7.03 vs 6.06); configuration
   *F*(3, 21) = 0.75, *p* = 0.53
+- `mde_power.R` — 19 novelty-biased vs 273 default weeks: minimum detectable *d* = 0.667 (0.651 for the 20 reliability-biased weeks)
 - `final_project_outcomes.R` — innovativeness by assigned exposure, +0.268
   (novelty), +0.437 (reliability), −0.191 (neutralized)
 
