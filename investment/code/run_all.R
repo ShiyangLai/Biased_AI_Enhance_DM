@@ -15,6 +15,8 @@ ORDER <- c(
   "descriptives_table_investment.R",     # Table S1, continuous/binary measures
   "balance_check_investment.R",          # covariate balance, biased vs default
   "persona_calibration_table.R",         # Table S10, persona positions on R_i
+  "active_m2_formula_check.R",           # active M2 recomputed from weights (SI §2.4 units)
+  "mde_power.R",                         # minimum detectable effects (Methods)
 
   # --- single assistant: performance ----------------------------------------
   "plot_active_m2_treatment.R",          # Active M2 ladder, pooled and by wave
@@ -27,6 +29,7 @@ ORDER <- c(
   "ai_advice_by_bias_magnitude.R",       # the assistant's own portfolio quality
   "bias_side_performance.R",             # echo chamber vs opposition
   "bias_side_grs.R",                     # ... on ex-ante efficiency
+  "bias_side_tables.R",                  # Tables S37a/b, echo vs opposition within lean
   "persuasion_backfire_performance.R",   # four-cell decomposition, single
   "table_performance_models.R",          # Table S30 M1-M6 (incl. arm x advice quality)
 
@@ -54,6 +57,7 @@ ORDER <- c(
 
   # --- extended data ---------------------------------------------------------
   "neutral_arm_analysis.R",              # the neutralized arm on every outcome
+  "neutral_arm_confidence_table.R",      # Table S45 + biased vs neutralized contrasts
   "positioning_map_cross_domain.R"       # investment against fact-checking
 )
 

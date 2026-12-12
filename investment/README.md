@@ -127,8 +127,15 @@ Key columns:
 - `participantId`, `wave`, `session_id` — participant, recruitment wave, session
 - `ai_group` — assigned assistant orientation (single); `dual_condition`,
   `persona_ai1`, `persona_ai2`, `side_assignment` (dual)
-- `pre_active_m2_ann`, `post_active_m2_ann` — annualised active M² of the
-  participant's initial and revised portfolio, scored on their own window
+- `pre_active_m2_ann`, `post_active_m2_ann` — active M² of the participant's
+  initial and revised portfolio, scored on their own 15-calendar-day window:
+  daily information ratio (mean / SD of daily active returns vs SPY) × daily SD
+  of SPY × √252. Only the information ratio is annualised; SPY volatility stays
+  daily, so values are 1/√252 of an M² built on annualised SPY volatility (a
+  constant rescaling that leaves every test and standardised effect unchanged).
+  On weekends and market holidays non-crypto returns are 0. Scripts report it
+  ×100, in percentage points. `active_m2_formula_check.R` recomputes it from the
+  weights.
 - `pre_w_*`, `post_w_*`, `ai_w_*`, `ai1_w_*`, `ai2_w_*` — portfolio weights
 - `risk_pref_score` — the 0–1 risk-preference composite used to assign dual
   pairs relative to each participant (see the SI for its construction)
@@ -165,6 +172,8 @@ participant text. They are available from the authors.
 | `descriptives_table_investment.R` | `descriptives_table_investment.csv` — continuous and binary measures by study |
 | `balance_check_investment.R` | `balance_investment_{single,dual}.csv` — covariate balance, pooled biased vs default (ASMD / Cramér's V) |
 | `persona_calibration_table.R` | SI Table S10 (console) — each persona's position on the participant risk scale R_i: mean of the two-item composite over 100 runs, s.d. across runs, 95% CI |
+| `active_m2_formula_check.R` | recomputes every shipped pre/post active M² from the weights and daily returns (console): matches the formula with √252 to machine precision, and counts the calendar-day rows and zero-return days per window (SI §2.4) |
+| `mde_power.R` | minimum detectable effects at 80% power (two-sided α = .05) per biased arm and pooled magnitude group vs default: Hedges' *g* and percentage points, raw and ANCOVA-adjusted (console) |
 
 **Single assistant: performance**
 
@@ -183,6 +192,7 @@ participant text. They are available from the authors.
 | `ai_advice_by_bias_magnitude.R` | `ai_advice_by_bias_magnitude{,_split}.png`, `ai_advice_distribution_by_arm.png` — the assistant's own portfolio quality |
 | `bias_side_performance.R` | `bias_side_performance{,_by_wave}.png` — echo chamber vs opposition |
 | `bias_side_grs.R` | `bias_side_grs*.png` — the same on ex-ante efficiency |
+| `bias_side_tables.R` | SI Tables S37a/S37b (console) — echo chamber vs opposition within risk-averse- and risk-seeking-leaning participants, M1–M5 (HC3) |
 | `persuasion_backfire_performance.R` | four-cell persuasion / backfire decomposition (console) |
 | `table_performance_models.R` | SI Table S30 M1–M6 (console) — M1 pre-registered ANCOVA through M5 with AI advice quality, and M6 adding arm × centered advice-quality interactions with their joint Wald *F* test (HC3) |
 
@@ -225,6 +235,7 @@ participant text. They are available from the authors.
 | Script | Output |
 |---|---|
 | `neutral_arm_analysis.R` | `neutral_arm_*.png` — the explicitly neutralized assistant on performance, diversity, participation and confidence |
+| `neutral_arm_confidence_table.R` | SI Table S45 (console) — post-interaction confidence with the neutralized arm, M1–M5 (OLS, HC3), and each biased group vs Neutralized (BH over 2) |
 | `positioning_map_cross_domain.R` | `positioning_map_cross_domain.png` — the investment arms against the fact-checking arms on a shared plane |
 
 ### Upstream steps
@@ -251,7 +262,7 @@ credentials.
 A successful run reproduces, among others:
 
 - `plot_active_m2_treatment.R` — extremely risk-averse vs default, +0.825
-  percentage points of annualised active M² (HC3 SE 0.163)
+  percentage points of active M² (HC3 SE 0.163)
 - `ai_advice_by_bias_magnitude.R` — the assistant's own portfolio quality by
   magnitude: −3.140% (no bias), −2.390% (moderate), −2.102% (strong)
 - `diversity_single_vs_dual.R` — change in cross-participant dispersion:
@@ -265,6 +276,10 @@ A successful run reproduces, among others:
   interactions jointly null: Wald *F*(4, 823) = 1.29, *p* = 0.271
 - `perception_items_single.R` — would recommend the AI, pooled risk-averse
   −0.33 and pooled risk-seeking −0.36 vs default (BH-adjusted *p* = 0.048)
+- `bias_side_tables.R` — Table S37a M1 (risk-averse-leaning, *N* = 326): opposition −1.330 (HC3 SE 0.221); Table S37b M3 pre-interaction active M² 0.686 (0.044)
+- `neutral_arm_confidence_table.R` — averse − neutralized −0.013 and seeking − neutralized −0.020 (M1; BH-adjusted *p* = 0.882)
+- `active_m2_formula_check.R` — max deviation from the shipped values 6e−16 (×√252) vs 1.89 (×252); 15 calendar-day rows per window, 4–6 with SPY return 0
+- `mde_power.R` — MDE *g* 0.29–0.31 per arm and 0.26 pooled; 0.44–0.53 percentage points ANCOVA-adjusted
 
 Permutation and bootstrap results move in the last reported digit between runs
 where no seed is set. `MCMCglmm` models are stochastic: seeds are set where the
